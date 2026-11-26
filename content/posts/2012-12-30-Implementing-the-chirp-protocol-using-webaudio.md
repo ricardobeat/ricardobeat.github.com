@@ -1,10 +1,9 @@
 ---
-layout: post
-title: Implementing the chirp protocol using WebAudio
+archived: true
+title: "Implementing the chirp protocol using WebAudio"
+date: 2012-12-30
+slug: "Implementing-the-chirp-protocol-using-webaudio"
 ---
-
-{{ page.title }}
-================
 
 Yesterday I went to check out [chirp.io](http://chirp.io) to see if they had any news on their
 API. **Chirp** is an app/protocol to transmit small bits of data using sound. It works
@@ -35,7 +34,7 @@ by `s`, or do `Math.pow(s, n_semitones)`.
 
 With that in mind, we can generate a map of the corresponding tones:
 
-{% highlight coffeescript %}
+```coffeescript
 semitone      = 1.05946311
 baseFrequency = 1760
 
@@ -58,8 +57,7 @@ for char, i in characters
     4: 2217.461
     5: ...
 ###
-{% endhighlight %}
-
+```
 These frequencies do not match exactly to the chart, I'm not sure if due to floating
 point errors or bad charts, but they are close enough. For better precision just
 create a map of the values.
@@ -73,41 +71,37 @@ to work.
 
 First, create a new `AudioContext`:
 
-{% highlight coffeescript %}
+```coffeescript
 context = new AudioContext()
-{% endhighlight %}
-
+```
 Then an oscillator and a gain node:
 
-{% highlight coffeescript %}
+```coffeescript
 oscillator = context.createOscillator()
 oscillator.type = 0 # sine wave
 
 gainNode = context.createGainNode()
 gainNode.gain.value = 0.5
-{% endhighlight %}
-
+```
 And finally connect everything:
 
-{% highlight coffeescript %}
+```coffeescript
 oscillator.connect gainNode
 gainNode.connect context.destination
-{% endhighlight %}
-
+```
 Now we have our audio pipeline setup. If you call `oscillator.start(0)` you should get
 a steady 440Hz tone.
 
 A naive approach to playing out the tones would be trying to change the `oscillator.frequency`
 value on the fly, maybe like this:
 
-{% highlight coffeescript %}
+```coffeescript
 i = 0
 chirp = do ->
     oscillator.frequency.value = frequencies[i]
     return if ++i > frequencies.length
     setTimeout chirp, 100
-{% endhighlight %}
-
+```
 But that will actually generate a sweeping tone - the oscillator has a default
 ramp value that you can't change. What you can do is pre-program it using the [AudioParam](https://dvcs.w3.org/hg/audio/raw-file/tip/webaudio/specification.html#AudioParam) interface; it's the standard way
 to automate parameters in WebAudio. For simplicity we can use the `setValueAtTime` method,
@@ -116,18 +110,16 @@ which sets a parameter to an exact value at a defined point in time.
 Assuming `chirp` contains the 20-char long string to be transmitted, we can loop over
 the characters and define the 20 tone sequence:
 
-{% highlight coffeescript %}
+```coffeescript
 for char, i in chirp
     oscillator.frequency.setValueAtTime freqCodes[char], beepLength / 1000 * i
-{% endhighlight %}
-
+```
 And stop the oscillator after the full chirp length, otherwise it keeps going with
 the last frequency:
 
-{% highlight coffeescript %}
+```coffeescript
 oscillator.stop beepLength / 1000 * (chirp.length + 1)
-{% endhighlight %}
-
+```
 ## Payload
 
 In theory the 10-character payload could be anything (within the provided table),

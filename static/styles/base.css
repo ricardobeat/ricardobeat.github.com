@@ -1,0 +1,581 @@
+/* ---- palette: blueprint. Light by default; dark follows the system setting. ---- */
+:root {
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+  --paper: #dde1e6; --ink: #163c68; --ink-2: #4a78a8; --ink-3: #2d5a8c; --heading: #0c2856;
+  --brand: #1268d6; --brand-rgb: 18, 104, 214; --link: #114fa6; --link-hover: #092c66;
+  --line-2: #b8c3cf; --code-bg: #ced5dd; --warm: #a8572a;
+}
+/* dark: follows the system unless the toggle picked a mode (data-theme on <html>) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #0b1624; --ink: #a9c4de; --ink-2: #5d7c98; --ink-3: #7d9bb8; --heading: #dcebfa;
+    --brand: #5aa8f0; --brand-rgb: 90, 168, 240; --link: #7cbcf5; --link-hover: #b6dcff;
+    --line-2: #1c3048; --code-bg: #132338; --warm: #e0a070;
+  }
+}
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #0b1624; --ink: #a9c4de; --ink-2: #5d7c98; --ink-3: #7d9bb8; --heading: #dcebfa;
+    --brand: #5aa8f0; --brand-rgb: 90, 168, 240; --link: #7cbcf5; --link-hover: #b6dcff;
+    --line-2: #1c3048; --code-bg: #132338; --warm: #e0a070;
+}
+
+
+/* Base styles adapted from tomasi.studio, keeping the blog's original palette. */
+/*
+  Vertical rhythm.
+  - a cell is 20px: the body line height, and the unit of the background grid
+  - every line height, margin, padding and row height is a multiple of the cell
+    (or of half a cell, 10px, for small gaps) so text always sits on a grid row
+  - horizontal spacing is just text-relative (ch) and does not need to match the grid
+  type scale: 10 (micro) / 12 (small) / 13 (body) / 16 (heading) / 24 (title)
+*/
+:root {
+  --ch: 1ch;
+  --cell: 20px;
+  --half: 10px;
+  --wrap: 840px;       /* 42 cells */
+  --pad: 40px;         /* 2 cells */
+  --fs-micro: 10px;    --ls-micro: 0.24em;
+  --fs-small: 12px;    --ls-small: 0;
+  --fs-body: 13px;
+  --fs-head: 16px;
+  --fs-title: 24px;
+  --dither-band: conic-gradient(var(--brand) 0 25%, transparent 0 50%, var(--brand) 0 75%, transparent 0) 0 0 / 4px 4px;
+  --dither-soft: conic-gradient(rgba(var(--brand-rgb), 0.12) 0 25%, transparent 0 50%, rgba(var(--brand-rgb), 0.12) 0 75%, transparent 0) 0 0 / 4px 4px;
+  --dot: rgba(var(--brand-rgb), 0.1);   /* quadrant divider colour */
+  --rule: linear-gradient(to right, var(--line-2) 50%, transparent 0) 0 100% / 4px 1px repeat-x;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  background: var(--paper);
+  overflow-y: scroll;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--fs-body);
+  line-height: var(--cell);
+  font-variant-ligatures: none;
+}
+
+h1, h2, h3, h4, h5, h6, p, ul, ol, blockquote, pre, figure, dl, dd { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+img, audio, video { max-width: 100%; height: auto; }
+
+::selection { background: var(--brand); color: var(--paper); }
+
+a { color: var(--link); text-decoration: none; }
+a:hover { color: var(--link-hover); text-decoration: underline dotted; }
+a:focus-visible { outline: 1px dotted var(--ink); outline-offset: 3px; }
+
+.vhidden { position: absolute !important; left: -9999em; text-indent: -9999px; }
+
+/* small uppercase label */
+.label {
+  font-size: var(--fs-micro);
+  font-weight: 500;
+  letter-spacing: var(--ls-micro);
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+/* ---- page frame (post pages) ---- */
+
+#wrap { display: contents; }
+
+#header, #content, #footer .vcard {
+  width: 100%;
+  max-width: var(--wrap);
+  padding-left: var(--pad);
+  padding-right: var(--pad);
+}
+
+#header { padding-top: var(--cell); padding-bottom: var(--cell); }
+#header h1 { font-size: var(--fs-body); font-weight: 500; color: var(--heading); }
+#header h1 a { color: inherit; }
+#header h1 a:hover { text-decoration: none; }
+
+.band {
+  height: var(--half);
+  margin: 0 var(--pad);
+  max-width: calc(var(--wrap) - 2 * var(--pad));
+  background: conic-gradient(var(--ink-2) 0 25%, transparent 0 50%, var(--ink-2) 0 75%, transparent 0) 0 0 / 4px 4px;
+  opacity: 0.5;
+}
+
+#content { padding-top: calc(2 * var(--cell)); padding-bottom: calc(2 * var(--cell)); }
+
+/* ---- list rows: one line = one cell ---- */
+
+/* blog, projects and social links all share one row: first column + second column,
+   the whole row is the link, dithered on hover */
+.blog .posts li, .projects li, .q-links .links li {
+  position: relative;
+  display: grid;
+  grid-template-columns: calc(16 * var(--ch)) minmax(0, 1fr);
+  /* not `baseline`: mixed font sizes and icons shift baselines by a fraction of a pixel,
+     which grows every row past 20px and drifts the list off the grid */
+  align-items: center;
+  cursor: pointer;
+}
+/* project titles are longer than the 16ch column: widen it so each one stays on a single row */
+.projects li {
+  grid-template-columns: calc(28 * var(--ch)) minmax(0, 1fr);   /* name + tag badges */
+}
+/* hover highlight: snapped to whole grid cells, one cell wider than the row on each side */
+.blog .posts li::before, .projects li::before, .q-links .links li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--cell));
+  width: calc(100% + 2 * var(--cell));
+  width: round(down, calc(100% + 2 * var(--cell)), var(--cell));
+  z-index: -1;
+  pointer-events: none;
+  background: var(--dither-soft);
+  opacity: 0;
+}
+.blog .posts li:hover::before, .projects li:hover::before, .q-links .links li:hover::before { opacity: 1; }
+.blog .posts li a::after, .projects li a::after, .q-links .links li a::after { content: ""; position: absolute; inset: 0; }
+.blog .posts li a:hover, .projects li a:hover, .q-links .links li a:hover { text-decoration: none; }
+
+time { color: var(--ink-2); font-size: var(--fs-small); letter-spacing: var(--ls-small); }
+
+.badge {
+  display: inline-block;
+  margin-left: var(--ch);
+  padding: 0 calc(var(--ch) - 1px);
+  border: 1px solid var(--line-2);
+  border-radius: 3px;
+  text-transform: uppercase;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  line-height: 12px;     /* 12px + 2px border = 14px, centred in the 20px row */
+  vertical-align: top;
+  position: relative;
+  top: 3px;
+  color: var(--ink-2);
+}
+.post h1 .badge { font-size: var(--fs-micro); }
+
+/* ---- post ---- */
+
+
+.post .date { margin-bottom: 0; }
+
+.post h1 {
+  font-size: var(--fs-title);
+  line-height: calc(2 * var(--cell));
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--heading);
+}
+
+.post h2 {
+  position: relative;
+  margin-top: calc(2 * var(--cell));
+  font-size: var(--fs-head);
+  line-height: var(--cell);
+  font-weight: 500;
+  color: var(--heading);
+}
+.post h2::after { content: ""; position: absolute; inset: auto 0 0 0; height: 1px; background: var(--rule); }
+.post h3 { margin-top: var(--cell); font-size: var(--fs-body); font-weight: 500; color: var(--heading); }
+
+.post p { margin: var(--cell) 0; }
+.post ul, .post ol { margin: var(--cell) 0; padding-left: calc(3 * var(--ch)); }
+.post ul li { list-style: disc outside; }
+.post ol li { list-style: decimal outside; }
+
+.post blockquote {
+  margin: var(--cell) 0;
+  padding-left: calc(2 * var(--ch));
+  border-left: 2px solid var(--line-2);
+  color: var(--ink-2);
+}
+.post blockquote strong { font-weight: 500; }
+
+.post p > code, .post li > code { padding: 0; background: var(--code-bg); font-size: var(--fs-small); letter-spacing: var(--ls-small); }
+
+.post img, .post audio, .post video, .post .block { display: block; margin: var(--cell) auto; }
+
+.post a[rel=external] { background: url(/images/external.gif) no-repeat right center; padding-right: 14px; }
+
+.highlight {
+  margin: var(--cell) 0;
+  font-size: var(--fs-small);
+  letter-spacing: var(--ls-small);
+  line-height: var(--cell);
+  -webkit-text-size-adjust: 100%;
+}
+.highlight { border-radius: 4px; background: var(--sx-bg); }
+.highlight pre { margin: 0; padding: var(--cell) calc(2 * var(--ch)); overflow-x: auto; background: none !important; scrollbar-width: thin; }
+/* code uses the same font as everything else (set explicitly: browsers give `monospace`
+   elements their own default font and size) */
+pre, code, kbd, samp, .highlight * { font-family: var(--mono); font-size: inherit; }
+
+#related { margin-top: calc(2 * var(--cell)); }
+#related h2 { font-size: var(--fs-micro); font-weight: 500; letter-spacing: var(--ls-micro); text-transform: uppercase; color: var(--ink-2); }
+#adsense { display: none; }
+
+/* ---- footer (post pages) ---- */
+
+#footer { padding: var(--cell) 0 calc(2 * var(--cell)); }
+#footer .vcard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--cell);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.14em;
+  color: var(--ink-3);
+}
+#footer a { color: inherit; }
+#footer a:hover { color: var(--brand); }
+
+/* ---- social links (shared) ---- */
+
+.links { display: flex; flex-wrap: wrap; gap: 0 var(--cell); }
+.links a { display: inline-flex; align-items: center; gap: var(--ch); }
+.ico { display: block; flex: none; }
+
+/* ---- home: four quadrants ---- */
+
+/* home and post pages are both full-screen pane grids: no page header, band or footer */
+#header, .band, #footer { display: none; }
+#content { max-width: none; padding: 0; }
+/* other pages always reserve the scrollbar (no layout jump between pages); the home page fits
+   the screen, so only show one when it actually overflows (small screens) */
+html { overflow-y: auto; }
+/* on wide screens the home page is exactly one screen and never scrolls (panes scroll on their
+   own). Hiding the page scrollbar outright keeps it from flickering in and out, which would
+   shrink the last column (sized from the leftover width) every time it appeared. */
+@media (min-width: 761px) { html { overflow: hidden; } }
+
+/* three columns, two rows:  card | projects | devlog  /  blog | linkroll | links */
+.quad {
+  display: grid;
+  grid-template-columns: 4fr 3fr 3fr;   /* left column 40%, the others 30% each */
+  grid-template-rows: 1fr 1fr;
+  height: 100vh;
+  height: 100dvh;   /* exactly one screen: panes never push the page into scrolling */
+}
+/* snap the column and row boundaries to whole cells, so the text rows line up */
+@supports (width: round(down, 10px, 3px)) {
+  .quad {
+    grid-template-columns: round(down, 40vw, var(--cell)) round(down, 30vw, var(--cell)) minmax(0, 1fr);
+    /* the bottom row is snapped too (content sits at the bottom of each pane, so the pane's
+       height decides where the text lands); any leftover sub-cell sliver goes below it */
+    grid-template-rows:
+      round(down, 50dvh, var(--cell))
+      round(down, calc(100dvh - round(down, 50dvh, var(--cell))), var(--cell));
+    align-content: start;
+  }
+}
+.q { padding: var(--cell) var(--cell) 0; min-width: 0; }   /* bottom space comes from the scroller below */
+/* content sits at the bottom of each pane */
+.q { display: flex; flex-direction: column; justify-content: flex-end; }
+/* each pane: heading at the top, then .scroll with the content at the bottom. When the content
+   doesn't fit, .scroll shrinks and scrolls (scrollbar hidden). Its bottom padding is two empty
+   lines, and a mask fades whatever scrolls into them; content that fits never reaches them. */
+.q { overflow: hidden; min-height: 0; }
+.q > .scroll {
+  flex: 0 1 auto; min-height: 0;
+  overflow-x: hidden; overflow-y: auto; scrollbar-width: none;
+  padding-bottom: calc(2 * var(--cell));
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2 * var(--cell)), transparent);
+          mask-image: linear-gradient(to bottom, #000 calc(100% - 2 * var(--cell)), transparent);
+}
+.q > .scroll::-webkit-scrollbar { display: none; }
+.q > * { flex: none; }
+/* ...except the pane heading, which stays at the top: an auto margin takes up the free space
+   below it (the padding keeps the usual one-cell gap when the pane is full) */
+.q-card .card { display: contents; }
+.q-card .card > .scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; padding-bottom: calc(2 * var(--cell)); }
+.quad .q > .label, .quad .q-card h1.label { margin-bottom: auto; padding-bottom: var(--cell); }   /* .quad: beats the shared title margin below */
+/* dividers are inset shadows, so they never shift the text by a pixel */
+.q-card     { box-shadow: inset -1px -1px 0 var(--dot); }
+/* bottom row: Blog over Devlog on the left; Linkroll over Elsewhere across the right two
+   columns. Each pair splits its cell in half, on a whole cell. */
+.q-stack, .q-region {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: round(down, 50%, var(--cell)) minmax(0, 1fr);
+  min-height: 0; min-width: 0;
+}
+.q-region { grid-column: 2 / 4; }
+.q-projects { box-shadow: inset -1px -1px 0 var(--dot); }
+.q-experiments { box-shadow: inset 0 -1px 0 var(--dot); }
+.q-linkroll { box-shadow: inset 0 -1px 0 var(--dot); }   /* the line above Elsewhere */
+.q-devlog   { box-shadow: inset -1px 0 0 var(--dot); }
+.q-blog     { box-shadow: inset -1px -1px 0 var(--dot); }   /* right divider + the line above Devlog */
+
+/* quadrant section titles: one style */
+.q-card h1.label, .q-projects .label, .q-experiments .label, .q-blog .label, .q-devlog .label, .q-linkroll .label, .q-links .label {
+  display: block;
+  margin-bottom: var(--cell);
+  font-size: var(--fs-small);
+  letter-spacing: var(--ls-small);
+  font-weight: 700;
+}
+
+.q-card h1.label { color: var(--heading); }  /* the name: same title style, just brighter */
+.card .role { color: var(--ink-2); }
+.card .loc { margin-top: var(--cell); }
+
+.projects .pdesc { color: var(--ink-2); font-size: var(--fs-small); letter-spacing: var(--ls-small); min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.q-links .links { flex-direction: column; gap: 0; }
+.q-links .links a { display: contents; }
+.q-links .links .name { display: inline-flex; align-items: center; gap: var(--ch); }
+.q-links .links .plat { min-width: 0; }
+
+/* ---- home: resting dots; hovering a pane draws the grid lines between them ----
+   --ex / --ey (0..1) = how far the pointer is from the centre corner, across / down the quadrant.
+   The mask origin never moves; only its radii grow, so the lit area elongates in the pointer's direction. */
+
+@property --ex { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --ey { syntax: "<number>"; inherits: true; initial-value: 0; }
+
+.q {
+  position: relative;
+  isolation: isolate;
+  --ex: 0;
+  --ey: 0;
+  --rx: calc(55% + 85% * var(--ex));   /* radii of the lit area */
+  --ry: calc(55% + 85% * var(--ey));
+  transition: --ex 0.15s ease-out, --ey 0.15s ease-out;
+}
+/* each pane is lit from its edge nearest the centre line: corners for the side columns,
+   the middle of the edge for the middle column */
+.q-card     { --cx: 100%; --cy: 100%; }
+.q-projects { --cx: 50%;  --cy: 100%; }
+.q-experiments { --cx: 0%; --cy: 100%; }
+.q-blog     { --cx: 100%; --cy: 0%;   }
+.q-linkroll { --cx: 0%;   --cy: 0%;   }
+.q-devlog   { --cx: 100%; --cy: 0%;   }
+.q-links    { --cx: 0%;   --cy: 0%;   }
+
+/* fine checkerboard (same 2px dither as the row hover) over the whole page.
+   The hovered quadrant gets a stronger copy, brightest at the screen centre and fading out
+   with the same pointer-stretched ellipse mask. */
+:root { --checker: conic-gradient(var(--brand) 0 25%, transparent 0 50%, var(--brand) 0 75%, transparent 0) 0 0 / 4px 4px; --grain: 0.035; --grain-lit: 0.1; }
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1000;   /* over everything, too faint to hurt legibility */
+  pointer-events: none;
+  background: var(--checker);
+  opacity: var(--grain);
+}
+.q::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* not `fixed` (browsers drop fixed backgrounds under a mask); panes start on whole 20px
+     cells, a multiple of the 4px tile, so the squares still line up with the page layer */
+  background: var(--checker);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  -webkit-mask-image: radial-gradient(ellipse var(--rx) var(--ry) at var(--cx) var(--cy), #000, transparent 100%);
+          mask-image: radial-gradient(ellipse var(--rx) var(--ry) at var(--cx) var(--cy), #000, transparent 100%);
+}
+.q.lit::after { opacity: var(--grain-lit); }
+
+/* blog and devlog dates are narrower than the shared 16ch column, so titles keep room at a third of the width */
+.blog .posts li { grid-template-columns: calc(13 * var(--ch)) minmax(0, 1fr); }
+/* titles can wrap here: keep the date on the first line instead of centred on the block */
+.blog .posts li { align-items: start; }
+.blog .posts li > time { line-height: var(--cell); }
+/* project name: styled like the section titles, on a subtle background. 16px tall plus 2px above and below,
+   so the row is still exactly one 20px cell */
+.devlog .proj {
+  display: block; width: fit-content;
+  margin: 2px 0; padding: 0 0.75ch;
+  font-size: var(--fs-small); letter-spacing: var(--ls-small); line-height: 16px;
+  font-weight: 700; text-transform: uppercase;   /* same as the section titles */
+  color: var(--ink-2); background: rgba(var(--brand-rgb), 0.12);
+}
+.devlog .posts + .proj { margin-top: calc(var(--cell) + 2px); }
+
+/* ---- small screens ---- */
+
+@media (max-width: 760px) {
+  .quad { grid-template-columns: 1fr; grid-template-rows: none; height: auto; }
+  .q { overflow: hidden; }
+  .q-links { padding-bottom: calc(3 * var(--cell)); }
+  .q-card, .q-projects, .q-experiments, .q-devlog, .q-blog, .q-linkroll { box-shadow: inset 0 -1px 0 var(--dot); }
+  .q-stack, .q-region { grid-column: auto; grid-template-rows: none; }
+  .q-side { grid-template-rows: none; box-shadow: none; }
+}
+@media (max-width: 620px) {
+  :root { --pad: var(--cell); }
+  .blog .posts li { grid-template-columns: 1fr; }
+  .blog .posts li { margin-bottom: var(--cell); }
+  .blog .posts li:last-child { margin-bottom: 0; }
+  .post h1 { font-size: 20px; }
+}
+
+.links .plat { color: var(--ink); min-width: calc(9 * var(--ch)); }
+.links .handle { color: var(--ink-2); }
+#footer .links .plat { color: inherit; min-width: 0; }
+
+/* light/dark toggle */
+.theme-toggle {
+  all: unset;
+  position: fixed; right: var(--cell); bottom: var(--cell); z-index: 100;
+  padding: 2px 10px; cursor: pointer;
+  background: var(--paper); border: 1px solid var(--line-2); border-radius: 0;
+  font-size: var(--fs-micro); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3);
+}
+.theme-toggle:hover { color: var(--ink); }
+.theme-toggle:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+/* blinking block caret on its own grid row, right after the hovered pane's content, like a
+   terminal prompt waiting for input. The row is one cell tall; the block is drawn centred in it:
+   a character cell a bit taller than the capitals, in whole pixels to stay crisp. */
+.q.lit > :last-child::after {
+  content: "";
+  display: block;
+  width: 1ch;
+  height: var(--cell);
+  margin-bottom: calc(-1 * var(--cell));   /* takes no space, so the pane never reflows on hover */
+  --caret-h: 1em;
+  --caret-h: round(1cap + 0.3em, 1px);
+  background: linear-gradient(var(--heading), var(--heading)) center / 100% var(--caret-h) no-repeat;
+  animation: caret 1s steps(1) infinite;
+}
+@keyframes caret { 50% { opacity: 0; } }
+
+
+/* linkroll: title, with the address in grey on the line below (cut with an ellipsis) */
+.linkroll li { grid-template-columns: calc(7 * var(--ch)) minmax(0, 1fr); align-items: start; }   /* year, then title over address */
+.linkroll time { color: var(--ink-2); font-size: var(--fs-small); letter-spacing: var(--ls-small); line-height: var(--cell); }
+.linkroll .lr { display: flex; flex-direction: column; min-width: 0; }
+.linkroll li + li { margin-top: var(--cell); }
+.linkroll .addr {
+  color: var(--ink-2); font-size: var(--fs-small); letter-spacing: var(--ls-small);
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+
+/* studio link at the bottom of the card: one row below the location, subdued */
+.card .studio {
+  display: block; width: fit-content; margin-top: var(--cell);
+  color: var(--ink-2); font-size: var(--fs-small); letter-spacing: var(--ls-small);
+}
+.card .studio:hover { color: var(--link-hover); text-decoration: none; }
+
+/* placeholder while a pane has no entries yet */
+.upcoming { color: var(--ink-2); font-size: var(--fs-small); letter-spacing: var(--ls-small); }
+
+/* experiments: blog-style rows (year, then name), with a short grey description after the name */
+/* three columns (year, name, description) so the descriptions line up with each other */
+.q-experiments .posts li { grid-template-columns: calc(7 * var(--ch)) calc(12 * var(--ch)) minmax(0, 1fr); }   /* year is 4 characters */
+.q-experiments .posts .title { display: contents; }
+.q-experiments .pdesc {
+  color: var(--ink-2); font-size: var(--fs-small); letter-spacing: var(--ls-small);
+  min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+
+/* tag badges after a project name sit closer together */
+.projects .pname .badge + .badge { margin-left: 0.5ch; }
+
+/* blog and devlog titles stay on one line, cut with an ellipsis */
+.blog .posts .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* ---- post page: one split, the post's details on the left (same 40% line as the home page),
+   the article on the right ---- */
+.quad.split { grid-template-columns: 2fr 3fr; grid-template-rows: minmax(0, 1fr); }
+@supports (width: round(down, 10px, 3px)) {
+  .quad.split { grid-template-columns: round(down, 40vw, var(--cell)) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+}
+/* left column: post details on top (top-aligned), More posts at the bottom, sized to fit */
+.q-side { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; min-width: 0; box-shadow: inset -1px 0 0 var(--dot); }
+.q-meta    { --cx: 100%; --cy: 0%;   justify-content: flex-start; box-shadow: inset 0 -1px 0 var(--dot); }
+.q-more    { --cx: 100%; --cy: 100%; }
+.q-article { --cx: 0%;   --cy: 50%; justify-content: flex-start; }
+.q-article > .scroll {
+  flex: 1 1 auto; max-width: calc(76 * var(--ch));
+  /* room at the top too, faded like the bottom, so text scrolling up melts away before the edge */
+  /* first line level with the post title on the left: button (1 cell) + gap (2) + date (1)
+     = 4 cells below the pane's top padding */
+  padding-top: calc(4 * var(--cell));
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 calc(2 * var(--cell)), #000 calc(100% - 2 * var(--cell)), transparent);
+          mask-image: linear-gradient(to bottom, transparent, #000 calc(2 * var(--cell)), #000 calc(100% - 2 * var(--cell)), transparent);
+}
+
+/* back to home: a small outlined button, one cell tall */
+.back {
+  display: block; width: fit-content; margin-bottom: calc(2 * var(--cell));
+  padding: 0 var(--ch); border: 1px solid var(--line-2); line-height: calc(var(--cell) - 2px);
+  font-size: var(--fs-small); letter-spacing: var(--ls-small); font-weight: 700; text-transform: uppercase;
+  color: var(--heading);
+}
+.back:hover { border-color: var(--ink-2); background: rgba(var(--brand-rgb), 0.12); text-decoration: none; }
+
+.q-meta .label, .q-more .label { display: block; font-size: var(--fs-small); letter-spacing: var(--ls-small); font-weight: 700; }
+.q-meta h2.label { margin: calc(2 * var(--cell)) 0 var(--cell); }
+.post-title {
+  margin-top: 0;   /* right under the date */
+  font-size: var(--fs-title); line-height: calc(2 * var(--cell)); font-weight: 500; letter-spacing: -0.01em;
+  color: var(--heading);
+}
+.post-title .badge { top: 13px; }   /* centred on the first 40px title line */
+.toc { margin-top: calc(2 * var(--cell)); }
+.toc ul { margin: 0; padding: 0; list-style: none; }
+.toc ul ul { padding-left: calc(2 * var(--ch)); }
+.toc a { color: var(--ink-3); }
+.toc a:hover { color: var(--link-hover); text-decoration: none; }
+
+/* the article's first block starts on the pane's first row */
+.q-article .scroll > :first-child { margin-top: 0; }
+
+/* ---- view transitions between pages: a quick crossfade for the page, the post's details
+   rise in on the left and the article slides in from the right ---- */
+@view-transition { navigation: auto; }
+::view-transition-group(*) { animation-duration: 0.4s; animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1); }
+::view-transition-old(root) { animation: vt-fade-out 0.2s ease-out both; }
+::view-transition-new(root) { animation: vt-fade-in 0.3s ease-in 0.1s both; }
+::view-transition-new(meta):only-child    { animation: vt-rise-in 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) 0.05s both; }
+::view-transition-old(meta):only-child    { animation: vt-fade-out 0.2s ease-out both; }
+::view-transition-new(article):only-child { animation: vt-slide-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) 0.1s both; }
+::view-transition-old(article):only-child { animation: vt-fade-out 0.2s ease-out both; }
+@keyframes vt-fade-in   { from { opacity: 0; } }
+@keyframes vt-fade-out  { to   { opacity: 0; } }
+@keyframes vt-rise-in   { from { opacity: 0; transform: translateY(var(--cell)); } }
+@keyframes vt-slide-in  { from { opacity: 0; transform: translateX(calc(2 * var(--cell))); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+
+/* small screens: the post page stacks too (.split outranks the shared small-screen .quad rule) */
+@media (max-width: 760px) {
+  .quad.split { grid-template-columns: 1fr; grid-template-rows: none; }
+  .q-meta, .q-more { box-shadow: inset 0 -1px 0 var(--dot); }
+  .q-article > .scroll { padding-top: 0; -webkit-mask-image: none; mask-image: none; }
+}
+
+/* warm badge (e.g. ARCHIVED on old posts) */
+.badge-warm { color: var(--warm); border-color: color-mix(in srgb, var(--warm) 45%, transparent); }
+
+/* archived posts are faded in lists; full strength again on hover */
+.posts li.archived > * { opacity: 0.55; transition: opacity 0.2s ease; }
+.posts li.archived:hover > * { opacity: 1; }

@@ -1,0 +1,31 @@
+baseURL = "https://ricar.do/"
+locale = "en-us"
+title = "Ricardo Tomasi"
+disableKinds = ["taxonomy", "term", "section", "RSS", "sitemap"]
+disableHugoGeneratorInject = true
+uglyURLs = true
+
+[params]
+  description = "Stories about code, design, coffee and other good stuff."
+  email = "ricardobeat@gmail.com"
+
+[permalinks.page]
+  posts = "/:year/:month/:day/:slug"
+  devlog = "/devlog/:year/:month/:day/:slug"
+
+[markup.goldmark.renderer]
+  unsafe = true
+
+[markup.highlight]
+  noClasses = false
+
+[mediaTypes."application/atom+xml"]
+  suffixes = ["xml"]
+
+[outputFormats.Atom]
+  mediaType = "application/atom+xml"
+  baseName = "atom"
+  isPlainText = false
+
+[outputs]
+  home = ["HTML", "Atom"]

@@ -1,17 +1,15 @@
 ---
-layout: post
-title: React Tutorial rewritten in plain javascript
+archived: true
+title: "React Tutorial rewritten in plain javascript"
+date: 2013-06-07
+slug: "react-tutorial-rewritten-in-plain-javascript"
 ---
-
-{{ page.title }}
-================
 
 Last week Facebook & Instagram launched the [React]() framework and an accompanying [tutorial](http://facebook.github.io/react/docs/tutorial.html).
 
 Developer Vlad Yazhbin decided to [rewrite that using AngularJS](https://medium.com/make-your-own-apps/e71bcedc36b). The end result is pretty neat, but if you're like me you will not actually appreciate the HTML speaking for itself and doing all the hard work. So let's see what that looks like in plain javascript. Here is the template:
 
-{% highlight html %}
-{% raw %}
+```html
 <div class="comment-box">
     <h1>Comments</h1>
     <div class="comment-list">
@@ -28,13 +26,10 @@ Developer Vlad Yazhbin decided to [rewrite that using AngularJS](https://medium.
         <button type="submit">Add comment</button>
     </form>
 </div>
-{% endraw %}
-{% endhighlight %}
-
+```
 And this is the code rewritten in *VanillaJS*. No dependencies, no DOM libraries, no template engines (kinda).  It renders the comments, markdown (using [marked](https://github.com/chjj/marked)), and handles new comments:
 
-{% highlight javascript %}
-
+```javascript
 function CommentBox (root, data) {
     this.root = document.querySelector(root)
     this.list = this.root.querySelector('.comment-list')
@@ -71,8 +66,7 @@ CommentBox.prototype = {
         }, false)
     }
 }
-{% endhighlight %}
-
+```
 (In a real project you'd probably want to create separate `Comment` and `CommentList` models/views, use a real template engine or DOM manipulation, and put the templates in a &lt;script&gt; tag, but this works.)
 
 It's nearly the same number of lines as the Angular example, despite some extra work you'd probably delegate to DOM, events and templating libraries.
@@ -83,30 +77,27 @@ The Angular demo finishes with using a `post` to save the comment on the server,
 
 First create a connection:
 
-{% highlight javascript %}
+```javascript
 var ws = new WebSocket('ws://' + location.hostname)
-{% endhighlight %}
-
+```
 Then send data to the server when adding a new comment:
 
-{% highlight javascript %}
+```javascript
 add: function (comment) {
     this.data.push(comment)
     ws.send('newcomment::' + JSON.stringify(comment))
 }
-{% endhighlight %}
-
+```
 And change the initialization code to fetch data from the server (it should send existing comments on connection), and listen for new items:
 
-{% highlight javascript %}
+```javascript
 var comments = new CommentBox('.comment-box')
 
 ws.onmessage(function(e){
     // or use socket.io/sockjs
     comments.add(JSON.parse(e.data))
 })
-{% endhighlight %}
-
+```
 There you go. A real-time, *reactive* comment form with real-time updates *without any library whatsoever*.
 
 ## Conclusions

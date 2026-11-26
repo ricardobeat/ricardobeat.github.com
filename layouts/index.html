@@ -1,0 +1,105 @@
+{{ define "main" }}
+<div class="quad">
+	<section data-cx="1" data-cy="1" class="q q-card vcard lit">
+		<div class="card">
+			<h1 class="fn label">Ricardo Tomasi</h1>
+			<div class="scroll">
+			<p class="role">software, digital interfaces, AI, UX</p>
+			<p class="loc label">Amsterdam, Netherlands</p>
+			<a class="studio" href="https://tomasi.studio">→ tomasi.studio</a>
+			</div>
+		</div>
+	</section>
+
+	<section data-cx="0.5" data-cy="1" class="q q-projects">
+		<h2 class="label">Projects</h2>
+		<div class="scroll">
+			<ul class="projects">
+				<li><span class="pname"><a href="https://github.com/ricardobeat/milktea">milktea</a><span class="badge">c</span><span class="badge">tui</span></span><span class="pdesc">github.com/ricardobeat/milktea</span></li>
+				<li><span class="pname"><a href="https://tomasi.studio/boomkat">boomkat</a><span class="badge">c</span><span class="badge">js/ts</span></span><span class="pdesc">tomasi.studio/boomkat</span></li>
+				<li><span class="pname"><a href="https://tomasi.studio/boomkat-runtime">boomkat-runtime</a><span class="badge">c</span><span class="badge">js/ts</span></span><span class="pdesc">tomasi.studio/boomkat-runtime</span></li>
+				<li><span class="pname"><a href="https://github.com/ricardobeat/drie">drie</a><span class="badge">c</span><span class="badge">gfx</span></span><span class="pdesc">github.com/ricardobeat/drie</span></li>
+				<li><span class="pname"><a href="/cake-flour/">flour</a><span class="badge">js</span></span><span class="pdesc">JavaScript build tool</span></li>
+			</ul>
+		</div>
+	</section>
+
+	<section data-cx="0" data-cy="1" class="q q-experiments blog">
+		<h2 class="label">Experiments</h2>
+		<div class="scroll">
+			<ul class="posts">
+				<li><time datetime="2026">2026</time> <span class="title"><a href="/cloth-sim/">cloth sim</a> <span class="pdesc">XPBD, C3, WebGPU</span></span></li>
+				<li><time datetime="2013">2013</time> <span class="title"><a href="https://github.com/ricardobeat/filr">filr</a> <span class="pdesc">files on Flickr</span></span></li>
+			</ul>
+		</div>
+	</section>
+
+	<div class="q-stack">
+		<section data-cx="1" data-cy="0" class="q q-blog blog">
+			<h2 class="label">Blog</h2>
+			<div class="scroll">
+				<ul class="posts">
+					{{ range (where site.RegularPages "Section" "posts").ByDate.Reverse }}
+					<li{{ if .Params.archived }} class="archived"{{ end }}><time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "02 Jan 2006" }}</time> <span class="title"><a href="{{ .RelPermalink }}">{{ .Title }}</a>{{ with .Params.badge }} <span class="badge">{{ . }}</span>{{ end }}</span></li>
+					{{ end }}
+				</ul>
+			</div>
+		</section>
+		<section data-cx="1" data-cy="0" class="q q-devlog blog devlog">
+			<h2 class="label">Devlog</h2>
+			<div class="scroll">
+				{{/* one group per project, 3 latest entries each; the group with the newest entry first */}}
+				{{ $groups := slice }}
+				{{ range (where site.RegularPages "Section" "devlog").GroupByParam "project" }}
+					{{ $pages := .Pages.ByDate.Reverse }}
+					{{ $groups = $groups | append (dict "name" .Key "date" (index $pages 0).Date "pages" (first 3 $pages)) }}
+				{{ end }}
+				{{ if not $groups }}<p class="upcoming">[upcoming]</p>{{ end }}
+				{{/* Example entry, content/devlog/2026-11-24-drie-cloth-tearing.md:
+				---
+				title: "Cloth tearing with constraint budgets"
+				date: 2026-11-24
+				project: "drie"
+				slug: "drie-cloth-tearing"
+				---
+				What changed, what broke, what's next.
+
+				Rendered as:
+				<h3 class="proj">drie</h3>
+				<ul class="posts">
+					<li><time datetime="2026-11-24">24 Nov 2026</time> <span class="title"><a href="/devlog/2026/11/24/drie-cloth-tearing.html">Cloth tearing with constraint budgets</a></span></li>
+				</ul>
+				*/}}
+				{{ range sort $groups "date" "desc" }}
+				<h3 class="proj">{{ .name }}</h3>
+				<ul class="posts">
+					{{ range .pages }}
+					<li><time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "02 Jan 2006" }}</time> <span class="title"><a href="{{ .RelPermalink }}">{{ .Title }}</a></span></li>
+					{{ end }}
+				</ul>
+				{{ end }}
+			</div>
+		</section>
+	</div>
+
+	<div class="q-region">
+		<section data-cx="0" data-cy="0" class="q q-linkroll">
+			<h2 class="label">Linkroll</h2>
+			<div class="scroll">
+				<ul class="projects linkroll">
+					{{ range hugo.Data.linkroll }}
+					<li><time>{{ .year }}</time><span class="lr"><a href="{{ .url }}">{{ .title }}</a><span class="addr">{{ .url | strings.TrimPrefix "https://" | strings.TrimPrefix "http://" | strings.TrimPrefix "www." | strings.TrimSuffix "/" }}</span></span></li>
+					{{ end }}
+				</ul>
+			</div>
+		</section>
+		<section data-cx="0" data-cy="0" class="q q-links">
+			<h2 class="label">Elsewhere</h2>
+			<div class="scroll">
+				{{ partial "links.html" . }}
+			</div>
+		</section>
+	</div>
+</div>
+{{ partial "panes-script.html" . }}
+{{ end }}

@@ -1,10 +1,9 @@
 ---
-layout: post
-title: What should I listen to?
+archived: true
+title: "What should I listen to?"
+date: 2011-06-03
+slug: "What-should-I-listen-to"
 ---
-
-{{ page.title }}
-================
 
 > Do you frequently open Grooveshark/Pandora/iTunes/etc and just stare at it while trying to decide what to listen next?
 

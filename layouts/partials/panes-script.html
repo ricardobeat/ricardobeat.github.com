@@ -1,0 +1,31 @@
+<!-- pane hover: lights the pane under the pointer (first pane when none), stretches its highlight toward the pointer -->
+<script>
+(function () {
+	if (!matchMedia("(hover: hover)").matches || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+	var qs = document.querySelectorAll(".q"), home = qs[0], cur = home;   // home: lit when nothing is hovered
+
+	function reset(q) {
+		q.classList.remove("lit");
+		q.style.setProperty("--ex", 0);
+		q.style.setProperty("--ey", 0);
+	}
+
+	addEventListener("pointermove", function (e) {
+		var hit = null, r;
+		for (var i = 0; i < qs.length && !hit; i++) {
+			r = qs[i].getBoundingClientRect();
+			if (e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom) hit = qs[i];
+		}
+		if ((hit || home) !== cur) {
+			reset(cur);
+			cur = hit || home;
+			cur.classList.add("lit");
+		}
+		if (!hit) return;   // pointer between panes: home stays lit at rest
+		// distance of the pointer from the quadrant's corner at the screen centre, 0..1
+		hit.style.setProperty("--ex", Math.abs((e.clientX - r.left) / r.width - hit.dataset.cx).toFixed(3));
+		hit.style.setProperty("--ey", Math.abs((e.clientY - r.top) / r.height - hit.dataset.cy).toFixed(3));
+	}, { passive: true });
+	document.documentElement.addEventListener("pointerleave", function () { reset(cur); home.classList.add("lit"); cur = home; });
+})();
+</script>

@@ -1,10 +1,11 @@
 ---
-layout: post
-title: Debug de uma aplicação em CoffeeScript
+archived: true
+title: "Debug de uma aplicação em CoffeeScript"
+date: 2013-01-05
+badge: "PT-BR"
+lang_code: "pt-BR"
+slug: "debug-aplicacao-coffeescript-pt"
 ---
-
-{{ page.title }}
-================
 
 O tópico de debug surge com frequência em discussões sobre CoffeeScript. Neste post vou dar um exemplo real de erros utilizando CoffeeScript e a dificuldade (dica: nenhuma) em rastrear a origem.
 
@@ -14,7 +15,7 @@ Este é um projeto de front-end em CoffeeScript, não é dos mais extensos (~120
 
 Estes são compilados via `Cakefile` utilizando [flour](http://ricardobeat.github.com/cake-flour):
 
-{% highlight coffeescript %}
+```coffeescript
 task 'build:dev', ->
     flour.minifiers.js = null
     bundle [
@@ -28,8 +29,7 @@ task 'build:dev', ->
         'scripts/stats.coffee'
         'scripts/main.coffee'
     ], 'resources/app.js'
-{% endhighlight %}
-
+```
 Neste setup todos os arquivos `.coffee` são compilados e concatenados em um único arquivo `resources/app.js`, que é incluido no `<head>` do HTML. Durante o desenvolvimento a task `cake watch` se encarrega de re-compilar o JS a cada alteração.
 
 Erros de sintaxe
@@ -39,7 +39,7 @@ Sabe aquele erro maldito de js que te faz voltar pro editor pra corrigir *um car
 
 Em primeiro, porque a linguagem é muito simples e limpa, sem tantos caracteres de controle; segundo, porque a maioria desses errors são acusados na hora do compile, não da execução. Além disso as mensages de erro do compiler coffeescript são muito claras. Exemplo:
 
-{% highlight coffeescript %}
+```coffeescript
 class AppView extends Backbone.View
 
     ...
@@ -49,8 +49,7 @@ class AppView extends Backbone.View
         @loadTemplates()
         @root = $('#main'))
 
-{% endhighlight %}
-
+```
 Consegue ver o erro? No momento em que o arquivo for salvo, a task `watch` que está rodando no terminal acusa o erro:
 
 ![Erro de compilação](/images/debug-compile-error.png)
@@ -64,25 +63,22 @@ Os erros de execução são a questão que mais preocupa quem ainda não usou co
 
 Vamos ver o quão difícil é na prática. Como exemplo vou usar esta função de inicialização do app:
 
-{% highlight coffeescript %}
+```coffeescript
 class AppView extends Backbone.View
 
     initialize: ->
         @connect()
         @currentUser = new User.Model { key: session.get 'userkey' }
 
-{% endhighlight %}
-
+```
 Agora vamos inserir um erro, uma tentativa de acesso a uma propriedade não-existente no objeto `User`:
 
-{% highlight coffeescript %}
-
+```coffeescript
     initialize: ->
         @connect()
         @currentUser = new User.model { key: session.get 'userkey' }
 
-{% endhighlight %}
-
+```
 (se você não percebeu o erro: `Model` -> `model`)
 
 Nesse caso a compilação ocorre normalmente - para o compiler o código está ok, ele não tem conhecimento sobre os objetos no momento da execução. Ao abrir o browser porém a aplicação não carregou:
@@ -121,7 +117,7 @@ Este padrão é comum no deployment de aplicações em serviços como Heroku, do
 
 Como exemplo vou usar o código do [jetcraft](http://playjetcraft.net/), jogo que desenvolvi junto com o [@vitor42](http://twitter.com/vitor42) para o Node Knockout 2013:
 
-{% highlight coffeescript %}
+```coffeescript
 # app.coffee
 express  = require 'express'
 http     = require 'http'
@@ -138,8 +134,7 @@ app.configure 'development', ->
 app.get '/', (req, res) ->
   res.render 'index', nada
 
-{% endhighlight %}
-
+```
 Note que a variável `nada` não foi definida. Como lá em cima ativamos o `express.errorHandler` com dump e showStack, o erro é enviado para browser além de impresso no console:
 
 ![Erro do Express no browser](/images/debug-node-browser.png)

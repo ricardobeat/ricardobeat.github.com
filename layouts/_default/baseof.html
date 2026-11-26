@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="{{ .Params.lang_code | default "en-us" }}">
+<head>
+	<meta charset="utf-8" />
+	<title>{{ if .IsHome }}ricardo.cc - Ricardo Tomasi's blog{{ else }}{{ .Title }} | ricardo.cc{{ end }}</title>
+	<meta name="author" content="Ricardo Tomasi" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<meta name="description" content="{{ site.Params.description }}" />
+	<meta name="theme-color" content="#dde1e6" />
+	<link href="{{ "atom.xml" | absURL }}" rel="alternate" title="Ricardo Tomasi" type="application/atom+xml" />
+	<link rel="profile" href="http://microformats.org/profile/hcard" />
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,700;1,400&display=swap" />
+	<script>try{var m=localStorage.getItem("theme");if(m)document.documentElement.dataset.theme=m}catch(e){}</script>
+	<link rel="stylesheet" href="/styles/syntax.css" />
+	<link rel="stylesheet" href="/styles/base.css" />
+</head>
+<body class="{{ if .IsHome }}home{{ else }}page{{ end }}">
+<div id="wrap">
+
+	<header id="header">
+		<h1>
+		{{- with .IsHome }}<span>Ricardo Tomasi</span>
+		{{- else }}<a href="/"><span>Ricardo Tomasi</span></a>{{ end -}}
+		</h1>
+	</header>
+	<div class="band" aria-hidden="true"></div>
+
+	<section id="content">
+		{{ block "main" . }}{{ end }}
+	</section>
+
+	<footer id="footer">
+		<section class="vcard">
+			{{ partial "links.html" . }}
+		</section>
+	</footer>
+
+</div>
+<button class="theme-toggle" type="button" aria-label="Toggle light/dark mode"></button>
+<script>
+(function () {
+	var d = document.documentElement, btn = document.querySelector(".theme-toggle");
+	function mode() { return d.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); }
+	function label() { btn.textContent = mode() === "dark" ? "light" : "dark"; }
+	btn.addEventListener("click", function () {
+		d.dataset.theme = mode() === "dark" ? "light" : "dark";
+		try { localStorage.setItem("theme", d.dataset.theme); } catch (e) {}
+		label();
+	});
+	label();
+})();
+</script>
+</body>
+</html>

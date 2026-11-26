@@ -1,10 +1,9 @@
 ---
-layout: post
-title: It's time for a native EventEmitter
+archived: true
+title: "It's time for a native EventEmitter"
+date: 2012-08-09
+slug: "Its-time-for-a-native-EventEmitter"
 ---
-
-{{ page.title }}
-================
 
 Every developer working with javascript has used events hundreds of times. More like thousands. Or millions. Events are the base for UI interaction on the web, and with the popularity of Node.JS and evented frameworks before it, are now a staple in the backend too. If you have a written a decently-sized web site or app in the past years, chances are you've used a custom event emitter or the observer pattern in your code many times.
 

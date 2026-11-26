@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloth Simulation</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; }
+  iframe { display: block; width: 100%; height: 100%; border: 0; }
+</style>
+</head>
+<body>
+<iframe src="https://sites-drie-handkerchiefs-pvu87l.b-cdn.net/" title="Cloth Simulation" allow="fullscreen; keyboard-map; clipboard-read; clipboard-write; gamepad; pointer-lock" allowfullscreen tabindex="0"></iframe>
+<script>
+  // Cross-origin iframes only receive key events when focused.
+  var f = document.querySelector("iframe");
+  function focusFrame() { f.focus(); }
+  f.addEventListener("load", focusFrame);
+  window.addEventListener("focus", focusFrame);
+  window.addEventListener("keydown", focusFrame);
+  focusFrame();
+</script>
+</body>
+</html>

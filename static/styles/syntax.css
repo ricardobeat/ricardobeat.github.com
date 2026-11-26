@@ -1,0 +1,42 @@
+/* Syntax highlighting (Chroma classes), in the blueprint palette. Colours are tokens so light
+   and dark mode just swap them; base.css sets the block's spacing and background. */
+:root {
+  --sx-bg: rgba(18, 104, 214, 0.06);
+  --sx-text: #163c68;
+  --sx-punct: #4a78a8;
+  --sx-comment: #7a8ea3;
+  --sx-keyword: #2a5b94;
+  --sx-string: #3f6f56;
+  --sx-number: #93603d;
+  --sx-func: #0c2856;
+  --sx-var: #7a5287;
+  --sx-builtin: #2f6f78;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sx-bg: rgba(90, 168, 240, 0.06);
+    --sx-text: #a9c4de; --sx-punct: #7d9bb8; --sx-comment: #5a7189; --sx-keyword: #8db3dc;
+    --sx-string: #9dbfa6; --sx-number: #cfa98a; --sx-func: #c8d9ea; --sx-var: #bba4c7; --sx-builtin: #8fbcc1;
+  }
+}
+:root[data-theme="dark"] {
+  --sx-bg: rgba(90, 168, 240, 0.06);
+  --sx-text: #a9c4de; --sx-punct: #7d9bb8; --sx-comment: #5a7189; --sx-keyword: #8db3dc;
+  --sx-string: #9dbfa6; --sx-number: #cfa98a; --sx-func: #c8d9ea; --sx-var: #bba4c7; --sx-builtin: #8fbcc1;
+}
+
+.chroma { color: var(--sx-text); }
+.chroma .err { color: inherit; }
+.chroma .c, .chroma .ch, .chroma .cm, .chroma .c1, .chroma .cs, .chroma .cp, .chroma .cpf { color: var(--sx-comment); font-style: italic; }
+.chroma .k, .chroma .kc, .chroma .kd, .chroma .kn, .chroma .kp, .chroma .kr, .chroma .kt, .chroma .ow { color: var(--sx-keyword); }
+.chroma .s, .chroma .sa, .chroma .sb, .chroma .sc, .chroma .dl, .chroma .sd, .chroma .s2, .chroma .se,
+.chroma .sh, .chroma .si, .chroma .sx, .chroma .sr, .chroma .s1, .chroma .ss { color: var(--sx-string); }
+.chroma .m, .chroma .mb, .chroma .mf, .chroma .mh, .chroma .mi, .chroma .il, .chroma .mo { color: var(--sx-number); }
+.chroma .nf, .chroma .fm, .chroma .nc, .chroma .nn, .chroma .ne { color: var(--sx-func); font-weight: 500; }
+.chroma .nv, .chroma .vc, .chroma .vg, .chroma .vi, .chroma .vm, .chroma .na, .chroma .nt { color: var(--sx-var); }
+.chroma .nb, .chroma .bp, .chroma .no, .chroma .nd { color: var(--sx-builtin); }
+.chroma .o, .chroma .p { color: var(--sx-punct); }
+.chroma .gd { color: var(--sx-number); }
+.chroma .gi { color: var(--sx-string); }
+.chroma .ge { font-style: italic; }
+.chroma .gs { font-weight: 700; }
