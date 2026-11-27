@@ -547,8 +547,9 @@ body::before {
 .q-more    { --cx: 100%; --cy: 100%; }
 .q-article { --cx: 0%;   --cy: 50%; justify-content: flex-start; }
 .q-article > .scroll {
-  flex: 1 1 auto; max-width: calc(76 * var(--ch));
-  margin-inline: 0; padding-inline: 0;   /* prose: no edge-to-edge row hovers here, keep the measure */
+  flex: 1 1 auto;
+  /* span the whole article pane so scrolling works anywhere to the right of the prose;
+     the children below keep the reading measure */
   /* room at the top too, faded like the bottom, so text scrolling up melts away before the edge */
   /* first line level with the post title on the left: button (1 cell) + gap (2) + date (1)
      = 4 cells below the pane's top padding */
@@ -556,6 +557,7 @@ body::before {
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 calc(2 * var(--cell)), #000 calc(100% - 2 * var(--cell)), transparent);
           mask-image: linear-gradient(to bottom, transparent, #000 calc(2 * var(--cell)), #000 calc(100% - 2 * var(--cell)), transparent);
 }
+.q-article > .scroll > * { max-width: calc(76 * var(--ch)); }
 
 /* back to home: a one-cell row, like the list items */
 .back {
@@ -706,11 +708,11 @@ body::before {
 .q-recent .posts li.current a { color: var(--heading); font-weight: 500; }
 .q-recent > .label { display: block; font-size: var(--fs-small); font-weight: 700; }
 .rail .q-article > .scroll {
-  max-width: calc(86 * var(--ch));
   padding-top: 0;   /* the date sits level with the back button; no top fade, which would eat it */
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2 * var(--cell)), transparent);
           mask-image: linear-gradient(to bottom, #000 calc(100% - 2 * var(--cell)), transparent);
 }
+.rail .q-article > .scroll > * { max-width: calc(86 * var(--ch)); }
 .post-head { margin-bottom: var(--cell); }
 /* the date: tighter than the shared label spacing, on the same deep blue block as the name on the
    home page (one cell tall, its left edge on the pane's text edge, the date inset from it) */
@@ -735,4 +737,96 @@ body::before {
   .q-article { order: 1; }
   .q-recent, .q-recent:hover { order: 2; width: auto; max-width: none; box-shadow: inset 0 1px 0 var(--dot); }
   .rail .q-article > .scroll { padding-top: var(--cell); }
+}
+
+/* ---- on-demand iframe / video loader ---- */
+iframe-loader {
+  display: block;
+  position: relative;
+  width: 100%;
+  margin: var(--cell) 0;
+}
+iframe-loader:defined {
+  padding-bottom: 34px;   /* reserved space below the frame for the mode buttons once loaded */
+}
+.iframe-loader-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #000;
+  border: 1px solid var(--line-2);
+}
+.iframe-loader-media,
+.post iframe-loader img,
+.post iframe-loader video,
+iframe-loader img,
+iframe-loader iframe,
+iframe-loader video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+}
+iframe-loader img {
+  object-fit: cover;
+}
+.iframe-loader-overlay {
+  position: absolute;
+  inset: 0 0 34px 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 18, 32, 0.25);
+}
+iframe-loader[data-loaded] .iframe-loader-overlay {
+  inset: auto 0 0 0;
+  height: 34px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: transparent;
+}
+.iframe-loader-actions {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 7px;
+  color: var(--brand);
+  border: 1px solid color-mix(in oklab, var(--brand) 40%, var(--paper));
+  background: var(--paper);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.iframe-loader-btn {
+  appearance: none;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in oklab, var(--brand) 16%, var(--paper));
+  color: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.iframe-loader-btn:first-child { border-radius: 4px 0 0 4px; }
+.iframe-loader-btn:last-child { border-radius: 0 4px 4px 0; }
+.iframe-loader-btn:only-child { border-radius: 4px; }
+.iframe-loader-btn:hover {
+  background: var(--brand);
+  color: var(--paper);
+}
+.iframe-loader-btn[aria-pressed="true"] {
+  background: var(--brand);
+  color: var(--paper);
+  cursor: default;
+}
+.iframe-loader-btn:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
 }
