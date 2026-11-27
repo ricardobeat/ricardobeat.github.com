@@ -214,6 +214,8 @@ time { color: var(--ink-2); font-size: var(--fs-small); letter-spacing: var(--ls
 .post p > code, .post li > code { padding: 0; background: var(--code-bg); font-size: var(--fs-small); letter-spacing: var(--ls-small); }
 
 .post img, .post audio, .post video, .post .block { display: block; margin: var(--cell) auto; }
+.post .img-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--half); margin: var(--cell) 0; }
+.post .img-row img { width: 100%; height: 100%; object-fit: cover; margin: 0; }
 
 .post a[rel=external] { background: url(/images/external.gif) no-repeat right center; padding-right: 14px; }
 
@@ -582,7 +584,8 @@ body::before {
 .toc { margin-top: calc(2 * var(--cell)); }
 .toc ul { margin: 0; padding: 0; list-style: none; }
 .toc ul ul { padding-left: calc(2 * var(--ch)); }
-.toc a { color: var(--ink-3); }
+.toc a { position: relative; display: block; padding-left: calc(2 * var(--ch)); color: var(--ink-3); }
+.toc a::before { content: "–"; position: absolute; left: 0; color: var(--ink-2); }
 .toc a:hover { color: var(--link-hover); text-decoration: none; }
 
 /* the article's first block starts on the pane's first row */
@@ -697,6 +700,9 @@ body::before {
   display: grid; grid-template-rows: minmax(0, 1fr) auto;   /* back button pane on top, recent posts pane at the bottom */
 }
 .q-rail-top { --cx: 100%; --cy: 0%; justify-content: flex-start; box-shadow: inset 0 -1px 0 var(--dot); }
+.q-rail-top .back { margin-bottom: auto; }
+.quad .q-rail-top > .toc-label { display: block; font-size: var(--fs-small); letter-spacing: var(--ls-small); font-weight: 700; margin: var(--cell) 0; padding-bottom: 0; }
+.q-rail-top .toc { margin-top: 0; }
 /* only the recent posts pane widens on hover, spilling over the article */
 .q-recent {
   --cx: 100%; --cy: 100%;
@@ -726,7 +732,6 @@ body::before {
    runs); archived keeps its warm colour */
 .post-head > time .tag { --hue-shift: 150; color: oklch(0.82 0.11 calc(var(--hue, 0) + var(--hue-shift))); border-color: color-mix(in oklab, currentColor 45%, transparent); }
 .post-head > time .tag:not([style]) { color: inherit; }
-.post-head .toc { margin-top: var(--cell); }
 @media (max-width: 760px) {
   .quad.split.rail { grid-template-columns: 1fr; }
   /* phones: back button on top, then the post, then recent posts. The rail's wrappers drop out of
@@ -734,6 +739,7 @@ body::before {
   .q-rail-slot, .q-rail { display: contents; }
   .q-rail-top { padding-bottom: var(--cell); }
   .q-rail-top .back { margin-bottom: 0; }
+  .q-rail-top .toc { padding-bottom: 0; -webkit-mask-image: none; mask-image: none; }
   .q-article { order: 1; }
   .q-recent, .q-recent:hover { order: 2; width: auto; max-width: none; box-shadow: inset 0 1px 0 var(--dot); }
   .rail .q-article > .scroll { padding-top: var(--cell); }

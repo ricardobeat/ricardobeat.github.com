@@ -5,6 +5,10 @@
 		<div class="q-rail">
 		<div data-cx="1" data-cy="0" class="q q-rail-top lit">
 			<a href="/" class="back">← Ricardo Tomasi</a>
+			{{ with .TableOfContents }}{{ if findRE "<li>" . }}
+			<h2 class="label toc-label">In this post</h2>
+			<div class="scroll toc">{{ . }}</div>
+			{{ end }}{{ end }}
 		</div>
 		<nav data-cx="1" data-cy="1" class="q q-recent blog">
 			<h2 class="label">Recent posts</h2>
@@ -25,9 +29,6 @@
 			<header class="post-head">
 				<time class="label" datetime="{{ .Date.Format "2006-01-02T15:04:05Z07:00" }}">{{ .Date.Format "Jan 2006" }}{{ if .Params.archived }} <span class="badge badge-warm">archived</span>{{ end }}{{ range .Params.tags }} <span class="badge tag">{{ . }}</span>{{ end }}</time>
 				<h1 class="post-title">{{ .Title }}{{ with .Params.badge }} <span class="badge">{{ . }}</span>{{ end }}</h1>
-				{{ with .TableOfContents }}{{ if findRE "<li>" . }}
-				<div class="toc">{{ . }}</div>
-				{{ end }}{{ end }}
 			</header>
 			<div class="post-body">{{ .Content }}</div>
 		</div>
