@@ -50,6 +50,7 @@ function Jelly(size, blocks) {
 	this.v0 = new Float64Array(3 * n);   // velocity at substep start (for restitution)
 	this.rest = new Float64Array(3 * n); // rest shape, centred on the origin (pieces keep their place in the whole cube)
 	this.contact = new Uint8Array(n);    // walls touched during the last step: 1 left 2 right 4 top 8 bottom
+	this.hit = new Uint8Array(n);        // particles that struck a wall hard (not just resting on it) during the last step
 	this.blk = new Int32Array(n);        // block of each particle
 	this.lat = new Int32Array(3 * n);    // lattice coordinates of each particle
 
@@ -172,12 +173,12 @@ Jelly.prototype.split = function (B, ax, L) {
 // wear the joints where pieces touch a wall by how fast the links there stretch or squash, and
 // soften worn joints. held: the piece being dragged, if any. Returns the first joint worn through.
 Jelly.prototype.wear = function (dt, held) {
-	var x = this.x, ca = this.ca, cb = this.cb, cr = this.cr, nc = ca.length, len = this.len, torn = null, contact = this.contact;
+	var x = this.x, ca = this.ca, cb = this.cb, cr = this.cr, nc = ca.length, len = this.len, torn = null, contact = this.contact, hit = this.hit;
 	if (!len) { this.len = new Float64Array(nc); len = null; }
 	for (var c = 0; c < nc; c++) {
 		var a = 3 * ca[c], b = 3 * cb[c];
 		var l = Math.sqrt((x[a] - x[b]) * (x[a] - x[b]) + (x[a + 1] - x[b + 1]) * (x[a + 1] - x[b + 1]) + (x[a + 2] - x[b + 2]) * (x[a + 2] - x[b + 2]));
-		if (len && (contact[ca[c]] || contact[cb[c]])) {   // only links at the impact
+		if (len && (hit[ca[c]] || hit[cb[c]])) {   // only links at a real impact
 			var ex = Math.abs(l - len[c]) / cr[c] / dt - P.rateSafe;
 			if (ex > 0) {
 				var fall = (contact[ca[c]] | contact[cb[c]]) & 8 && this.blk[ca[c]] !== held;
@@ -257,7 +258,7 @@ Jelly.prototype.step = function (dt, env) {
 	var ca = this.ca, cb = this.cb, cr = this.cr, cc = this.cc, nc = ca.length;
 	var box = env.box, pin = env.pin, grav = env.gravity;
 	var damp = Math.exp(-P.damp * h), contact = this.contact;
-	contact.fill(0);
+	contact.fill(0); this.hit.fill(0);
 	var torn = this.blocks.length > 1, blk = this.blk, lat = this.lat, R = 0.7 * this.size / (N - 1);
 
 	for (s = 0; s < sub; s++) {
@@ -324,7 +325,7 @@ Jelly.prototype.step = function (dt, env) {
 			if (lat[a] === lat[b] && lat[a + 1] === lat[b + 1] && lat[a + 2] === lat[b + 2]) continue;
 			var qx = x[a] - x[b], qy = x[a + 1] - x[b + 1], qz = x[a + 2] - x[b + 2], q2 = qx * qx + qy * qy + qz * qz;
 			if (q2 >= R * R || q2 < 1e-12) continue;
-			var ql = Math.sqrt(q2), push = (R - ql) / 2 / ql;
+			var ql = Math.sqrt(q2), push = 0.3 * (R - ql) / 2 / ql;   // a soft push, spread over substeps, so piles don't jitter
 			qx *= push; qy *= push; qz *= push;
 			x[a] += qx; x[a + 1] += qy; x[a + 2] += qz;
 			x[b] -= qx; x[b + 1] -= qy; x[b + 2] -= qz;
@@ -355,8 +356,8 @@ Jelly.prototype.step = function (dt, env) {
 			v[a + 2] = (x[a + 2] - p[a + 2]) * inv * damp;
 			var w = contact[i];
 			if (!w) continue;
-			if (w & 3) bounce(this, v, v0, a, w & 1 ? -1 : 1, 1, 2);
-			if (w & 12) bounce(this, v, v0, a + 1, w & 4 ? -1 : 1, -1, 1);
+			if ((w & 3) && bounce(this, v, v0, a, w & 1 ? -1 : 1, 1, 2)) this.hit[i] = 1;
+			if ((w & 12) && bounce(this, v, v0, a + 1, w & 4 ? -1 : 1, -1, 1)) this.hit[i] = 1;
 		}
 	}
 };
@@ -364,11 +365,12 @@ Jelly.prototype.step = function (dt, env) {
 function bounce(J, v, v0, o, dir, t1, t2) {
 	// > 0: moving into the wall. Only real hits bounce: substeps are so short that the small pushes
 	// of a body squeezed against the wall read as fast hits, and bouncing those makes it chatter
-	var vn = v0[o] * dir;
-	if (vn > 250) v[o] = -dir * vn * P.bounce;
+	var vn = v0[o] * dir, hard = vn > 250;
+	if (hard) v[o] = -dir * vn * P.bounce;
 	else if (v[o] * dir > 0) v[o] = 0;
 	v[o + t1] *= 1 - P.friction;
 	v[o + t2] *= 1 - P.friction;
+	return hard;   // a real hit: only these wear the joints (see Jelly.wear)
 }
 
 if (typeof document === "undefined") { module.exports = { Jelly: Jelly, P: P, N: N }; return; }
@@ -665,7 +667,13 @@ function draw() {
 
 	// shadow on the pane floor
 	J.centroid(cen);
-	var bc = J.blocks.map(function (bl, B) { return J.blockCentroid(B); });
+	// each piece is shaded round its own centre; as the pieces gather (outline sinking) that slides to the
+	// whole cube's centre, so the shading doesn't jump when they heal into one
+	var bc = J.blocks.map(function (bl, B) {
+		var c = J.blockCentroid(B);
+		for (var e = 0; e < 3; e++) c[e] += (cen[e] - c[e]) * (1 - outline);
+		return c;
+	});
 	var bottom = -Infinity, minx = Infinity, maxx = -Infinity;
 	for (i = 0; i < J.n; i++) { if (sy[i] > bottom) bottom = sy[i]; if (sx[i] < minx) minx = sx[i]; if (sx[i] > maxx) maxx = sx[i]; }
 	var hgt = Math.max(0, r.B - bottom), fade = Math.max(0, 1 - hgt / (r.B - r.T));
@@ -844,16 +852,27 @@ function tear(joint) {
 	crumbs(c);
 }
 function heal() {
-	J = new Jelly(J.size);
-	makeFloatPin(); spinTargets(); J.x.set(floatPin.t); J.p.set(J.x);
+	// the whole cube picks up where the pieces are and how they move, so it doesn't snap: particles
+	// duplicated along a seam merge at their average
+	var old = J, H = new Jelly(old.size), cnt = new Float64Array(H.n), i, a, e;
+	H.x.fill(0); H.v.fill(0);
+	for (i = 0; i < old.n; i++) {
+		var l = old.lat, k = l[3 * i] + N * (l[3 * i + 1] + N * l[3 * i + 2]);
+		cnt[k]++;
+		for (e = 0; e < 3; e++) { H.x[3 * k + e] += old.x[3 * i + e]; H.v[3 * k + e] += old.v[3 * i + e]; }
+	}
+	for (i = 0; i < H.n; i++) for (e = 0; e < 3; e++) { a = 3 * i + e; H.x[a] /= cnt[i]; H.v[a] /= cnt[i]; }
+	H.p.set(H.x);
+	J = H;
+	makeFloatPin(); spinTargets();
 	healed = 0;
 }
 // a little spray where it tore
 function crumbs(c) {
 	var b = box(pane), s = b.F / (b.F - c[2]), x0 = b.vx + (c[0] - b.vx) * s, y0 = b.vy + (c[1] - b.vy) * s;
-	for (var i = 0; i < 10; i++) {
-		var ang = Math.random() * 2 * Math.PI, sp = 150 + Math.random() * 350;
-		fx.push({ kind: "drop", x: x0, y: y0, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 150, r: 1.5 + Math.random() * 3, t: 0, life: 0.4 + Math.random() * 0.4 });
+	for (var i = 0; i < 4; i++) {
+		var ang = Math.random() * 2 * Math.PI, sp = 60 + Math.random() * 120;
+		fx.push({ kind: "drop", x: x0, y: y0, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 90, r: 0.8 + Math.random() * 1.2, t: 0, life: 0.3 + Math.random() * 0.3 });
 	}
 }
 
