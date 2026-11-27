@@ -178,7 +178,7 @@ time { color: var(--ink-2); font-size: var(--fs-small); letter-spacing: var(--ls
 .post .date { margin-bottom: 0; }
 
 .post h1 {
-  font-size: var(--fs-title);
+  font-size: 20px;
   line-height: calc(2 * var(--cell));
   font-weight: 500;
   letter-spacing: -0.01em;
@@ -197,6 +197,8 @@ time { color: var(--ink-2); font-size: var(--fs-small); letter-spacing: var(--ls
 .post h3 { margin-top: var(--cell); font-size: var(--fs-body); font-weight: 500; color: var(--heading); }
 
 .post p { margin: var(--cell) 0; }
+/* the text itself: 13px light. Code keeps its own size; headings and the post header their own */
+.post-body :is(p, li, blockquote) { font-size: 13px; font-weight: 300; }
 .post ul, .post ol { margin: var(--cell) 0; padding-left: calc(3 * var(--ch)); }
 .post ul li { list-style: disc outside; }
 .post ol li { list-style: decimal outside; }
@@ -414,7 +416,7 @@ body::before {
 .q:hover::before { opacity: 1; }
 
 /* blog and devlog dates are narrower than the shared 16ch column, so titles keep room at a third of the width */
-.blog .posts li { grid-template-columns: calc(13 * var(--ch)) minmax(0, 1fr); }
+.blog .posts li { grid-template-columns: calc(10 * var(--ch)) minmax(0, 1fr); }
 /* titles can wrap here: keep the date on the first line instead of centred on the block */
 .blog .posts li { align-items: start; }
 .blog .posts li > time { line-height: var(--cell); }
@@ -444,7 +446,6 @@ body::before {
   .blog .posts li { grid-template-columns: 1fr; }
   .blog .posts li { margin-bottom: var(--cell); }
   .blog .posts li:last-child { margin-bottom: 0; }
-  .post h1 { font-size: 20px; }
 }
 
 .links .plat { color: var(--ink); min-width: calc(9 * var(--ch)); }
@@ -498,9 +499,10 @@ body::before {
 
 
 /* linkroll: title, with the address in grey on the line below (cut with an ellipsis) */
-.linkroll li { grid-template-columns: calc(5 * var(--ch)) minmax(0, 1fr); align-items: start; }   /* year, then title over address */
+.linkroll li { grid-template-columns: calc(10 * var(--ch)) minmax(0, 1fr); align-items: start; }   /* year, then title over address */
 .linkroll time { color: var(--ink-2); font-size: var(--fs-small); letter-spacing: var(--ls-small); line-height: var(--cell); }
 .linkroll .lr { display: flex; flex-direction: column; min-width: 0; }
+.linkroll .ext { width: 9px; height: 9px; margin-left: 0.7ch; color: var(--ink-2); }   /* external link marker after the title */
 .linkroll .addr {
   color: var(--ink-2); font-size: var(--fs-small); letter-spacing: var(--ls-small);
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
@@ -555,22 +557,25 @@ body::before {
           mask-image: linear-gradient(to bottom, transparent, #000 calc(2 * var(--cell)), #000 calc(100% - 2 * var(--cell)), transparent);
 }
 
-/* back to home: a small outlined button, one cell tall */
+/* back to home: a one-cell row, like the list items */
 .back {
-  display: block; width: fit-content; margin-bottom: calc(2 * var(--cell));
-  padding: 0 var(--ch); border: 1px solid var(--line-2); line-height: calc(var(--cell) - 2px);
+  display: block; margin-bottom: calc(2 * var(--cell));
+  line-height: var(--cell);
   font-size: var(--fs-small); letter-spacing: var(--ls-small); font-weight: 700; text-transform: uppercase;
   color: var(--heading);
 }
-.back:hover { border-color: var(--ink-2); background: color-mix(in oklab, var(--brand) 12%, transparent); text-decoration: none; }
+/* hover: the same dithered band as the list rows, a cell wider than the button on each side */
+.back { position: relative; }
+.back::before {
+  content: ""; position: absolute; inset: 0 calc(-1 * var(--cell));
+  z-index: -1; pointer-events: none; background: var(--dither-soft); opacity: 0;
+}
+.back:hover { text-decoration: none; }
+.back:hover::before { opacity: 1; }
 
 .q-meta .label, .q-more .label { display: block; font-size: var(--fs-small); letter-spacing: var(--ls-small); font-weight: 700; }
 .q-meta h2.label { margin: calc(2 * var(--cell)) 0 var(--cell); }
-.post-title {
-  margin-top: 0;   /* right under the date */
-  font-size: var(--fs-title); line-height: calc(2 * var(--cell)); font-weight: 500; letter-spacing: -0.01em;
-  color: var(--heading);
-}
+.post-title { margin-top: calc(2 * var(--cell)); }   /* two cells under the date, so the text stays on the grid */
 .post-title .badge { top: 13px; }   /* centred on the first 40px title line */
 .toc { margin-top: calc(2 * var(--cell)); }
 .toc ul { margin: 0; padding: 0; list-style: none; }
@@ -581,20 +586,56 @@ body::before {
 /* the article's first block starts on the pane's first row */
 .q-article .scroll > :first-child { margin-top: 0; }
 
-/* ---- view transitions between pages: a quick crossfade for the page, the post's details
-   rise in on the left and the article slides in from the right ---- */
+/* ---- view transitions between pages ----
+   Home -> post plays as a short sequence (post -> home plays it back, arrivals in reverse order):
+   devlog, then elsewhere, fade out drifting down; the card and blog panes glide to their places in
+   the rail; projects and experiments drift up and linkroll down while fading, one after another; the article fades in last, rising a little (all done within 0.6s). Panes are named on both pages so the browser
+   can pair them up; one with no counterpart just fades and drifts. The timing lives in custom properties on each pane's group:
+     --at / --for      when a pane that exists on both pages moves, and for how long
+     --out-at / --in-at  when a pane that exists on one page only leaves it or arrives */
 @view-transition { navigation: auto; }
-::view-transition-group(*) { animation-duration: 0.4s; animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1); }
-::view-transition-old(root) { animation: vt-fade-out 0.2s ease-out both; }
-::view-transition-new(root) { animation: vt-fade-in 0.3s ease-in 0.1s both; }
-::view-transition-new(meta):only-child    { animation: vt-rise-in 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) 0.05s both; }
-::view-transition-old(meta):only-child    { animation: vt-fade-out 0.2s ease-out both; }
-::view-transition-new(article):only-child { animation: vt-slide-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) 0.1s both; }
-::view-transition-old(article):only-child { animation: vt-fade-out 0.2s ease-out both; }
-@keyframes vt-fade-in   { from { opacity: 0; } }
-@keyframes vt-fade-out  { to   { opacity: 0; } }
-@keyframes vt-rise-in   { from { opacity: 0; transform: translateY(var(--cell)); } }
-@keyframes vt-slide-in  { from { opacity: 0; transform: translateX(calc(2 * var(--cell))); } }
+.q-article { view-transition-name: article; view-transition-class: glide-down; }
+@media (min-width: 761px) {   /* stacked phone layout: just the page crossfade */
+  .q-card, .q-rail-top { view-transition-name: card; }
+  .q-blog, .q-recent { view-transition-name: blog; }
+  .q-devlog { view-transition-name: devlog; view-transition-class: glide-down; }
+  .q-links { view-transition-name: elsewhere; view-transition-class: glide-down; }
+  .q-projects { view-transition-name: projects; view-transition-class: glide-up; }
+  .q-experiments { view-transition-name: experiments; view-transition-class: glide-up; }
+  .q-linkroll { view-transition-name: linkroll; view-transition-class: glide-down; }
+}
+
+::view-transition-group(*) { animation-duration: var(--for, 0.3s); animation-delay: var(--at, 0s); animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1); }
+::view-transition-group(card), ::view-transition-group(blog) { --at: 0.1s; --for: 0.3s; }
+::view-transition-group(devlog)      { --for: 0.25s; --out-at: 0s;    --in-at: 0.3s; }
+::view-transition-group(elsewhere)   { --for: 0.25s; --out-at: 0.08s; --in-at: 0.35s; }
+::view-transition-group(projects)    { --for: 0.3s;  --out-at: 0.15s; --in-at: 0.15s; }
+::view-transition-group(experiments) { --for: 0.3s;  --out-at: 0.2s;  --in-at: 0.2s; }
+::view-transition-group(linkroll)    { --for: 0.3s;  --out-at: 0.3s;  --in-at: 0.3s; }
+::view-transition-group(article)     { --for: 0.2s; }
+@media (min-width: 761px) { ::view-transition-group(article) { --out-at: 0s; --in-at: 0.15s; } }   /* phones: no sequence, it just fades in */
+
+::view-transition-old(root) { animation: vt-fade-out 0.15s ease-out both; }
+::view-transition-new(root) { animation: vt-fade-in 0.22s ease-in 0.08s both; }
+/* a pane on one page only keeps the default fade (old: out, new: in), on its own schedule */
+::view-transition-old(*):only-child { animation-delay: var(--out-at, 0s); animation-fill-mode: both; }
+::view-transition-new(*):only-child { animation-delay: var(--in-at, 0s); animation-fill-mode: both; }
+/* leaving panes fade and drift one cell toward their nearest edge: projects and experiments up,
+   devlog, elsewhere, linkroll and the article down (arriving: the same, played backwards). The
+   article exists on both post pages too: going from post to post, the old one sinks away as the
+   new one rises in. */
+::view-transition-old(.glide-up)   { animation-name: vt-glide-up; }
+::view-transition-new(.glide-up)   { animation-name: vt-glide-up; animation-direction: reverse; }
+::view-transition-old(.glide-down) { animation-name: vt-glide-down; }
+::view-transition-new(.glide-down) { animation-name: vt-glide-down; animation-direction: reverse; }
+/* panes that change size on the way: crop their snapshots to the moving box instead of stretching the text */
+::view-transition-old(card), ::view-transition-new(card),
+::view-transition-old(blog), ::view-transition-new(blog) { block-size: 100%; object-fit: none; object-position: left top; }
+::view-transition-old(blog), ::view-transition-new(blog) { object-position: left bottom; }   /* its list sits at the bottom */
+@keyframes vt-fade-in  { from { opacity: 0; } }
+@keyframes vt-fade-out { to   { opacity: 0; } }
+@keyframes vt-glide-up   { to { opacity: 0; transform: translateY(calc(-1 * var(--cell))); } }
+@keyframes vt-glide-down { to { opacity: 0; transform: translateY(var(--cell)); } }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
@@ -664,13 +705,34 @@ body::before {
 .q-recent:hover { width: 480px; box-shadow: inset -1px 0 0 var(--line-2), 8px 0 24px -12px rgba(0, 0, 0, 0.35); }
 .q-recent .posts li.current a { color: var(--heading); font-weight: 500; }
 .q-recent > .label { display: block; font-size: var(--fs-small); font-weight: 700; }
-.rail .q-article > .scroll { padding-top: calc(3 * var(--cell)); max-width: calc(86 * var(--ch)); }
-.post-head { margin-bottom: calc(2 * var(--cell)); }
+.rail .q-article > .scroll {
+  max-width: calc(86 * var(--ch));
+  padding-top: 0;   /* the date sits level with the back button; no top fade, which would eat it */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2 * var(--cell)), transparent);
+          mask-image: linear-gradient(to bottom, #000 calc(100% - 2 * var(--cell)), transparent);
+}
+.post-head { margin-bottom: var(--cell); }
+/* the date: tighter than the shared label spacing, on the same deep blue block as the name on the
+   home page (one cell tall, its left edge on the pane's text edge, the date inset from it) */
+.post-head > time.label {
+  letter-spacing: 0.08em;
+  display: inline-block; vertical-align: top; line-height: var(--cell);
+  padding: 0 calc(0.75em - 0.08em) 0 0.75em;   /* the right side minus the letter-spacing trailing the last character */
+  background: color-mix(in oklab, var(--brand) 45%, black); color: #eef1f4;
+}
+/* tags in the date block: a soft pastel (same lightness and low chroma for every hue, so they sit with the muted blues) of the hue the script derives from the tag's name (off-white until it
+   runs); archived keeps its warm colour */
+.post-head > time .tag { --hue-shift: 150; color: oklch(0.82 0.11 calc(var(--hue, 0) + var(--hue-shift))); border-color: color-mix(in oklab, currentColor 45%, transparent); }
+.post-head > time .tag:not([style]) { color: inherit; }
 .post-head .toc { margin-top: var(--cell); }
 @media (max-width: 760px) {
   .quad.split.rail { grid-template-columns: 1fr; }
-  .q-rail-slot { order: 1; }   /* phones: the post first, recent posts below it */
-  .q-rail { position: static; width: auto; max-width: none; box-shadow: inset 0 -1px 0 var(--dot); }
-  .q-recent, .q-recent:hover { width: auto; max-width: none; box-shadow: none; }
+  /* phones: back button on top, then the post, then recent posts. The rail's wrappers drop out of
+     the layout so its two panes are laid out (and ordered) as grid items of their own */
+  .q-rail-slot, .q-rail { display: contents; }
+  .q-rail-top { padding-bottom: var(--cell); }
+  .q-rail-top .back { margin-bottom: 0; }
+  .q-article { order: 1; }
+  .q-recent, .q-recent:hover { order: 2; width: auto; max-width: none; box-shadow: inset 0 1px 0 var(--dot); }
   .rail .q-article > .scroll { padding-top: var(--cell); }
 }
