@@ -608,9 +608,10 @@ body::before {
 }
 
 /* home: the squishy cube's canvas, over the panes. It never takes the pointer: the script picks
-   the cube itself, so everything around it stays clickable. Wide screens only. */
-.jelly { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 50; pointer-events: none; }
-@media (max-width: 760px) { .jelly { display: none; } }
+   the cube itself, so everything around it stays clickable. The script sizes it to the viewport. */
+.jelly { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 50; pointer-events: none; }
+/* phones: the cube is tiny and rests in a gutter on the right of the first pane, kept free of text */
+@media (max-width: 760px) { .quad .q-card { padding-right: calc(4 * var(--cell)); } }
 
 /* wide-gamut screens: a more vivid brand blue, same hue and lightness (sRGB screens keep the hex) */
 @media (color-gamut: p3) {

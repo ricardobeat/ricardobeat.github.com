@@ -250,7 +250,7 @@ if (typeof document === "undefined") { module.exports = { Jelly: Jelly, P: P, N:
 
 // ---- page ----
 
-var wide = matchMedia("(min-width: 761px)");
+var narrow = matchMedia("(max-width: 760px)");   // panes stacked in one scrolling column (see base.css)
 var still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 var panes = Array.prototype.slice.call(document.querySelectorAll(".quad .q"));
 if (!panes.length) return;
@@ -293,11 +293,23 @@ function measure() {
 	dpr = Math.min(devicePixelRatio || 1, 2);
 	vw = innerWidth; vh = innerHeight;
 	cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr);
+	// sized in px, not 100vh: on phones 100vh is taller than the visible area while the toolbar shows
+	cv.style.width = vw + "px"; cv.style.height = vh + "px";
+	var old = J && rects.get(pane);
 	panes.forEach(function (q) {
 		var r = q.getBoundingClientRect();
 		rects.set(q, { L: r.left + scrollX, T: r.top + scrollY, R: r.right + scrollX, B: r.bottom + scrollY });
 	});
-	var r = rects.get(home), size = Math.round(Math.max(40, Math.min(80, 0.16 * Math.min(r.R - r.L, r.B - r.T))));
+	// tiny on phones, where it sits in a gutter on the right of the first pane
+	var r = rects.get(home), size = narrow.matches ? 31 : Math.round(Math.max(44, Math.min(88, 0.176 * Math.min(r.R - r.L, r.B - r.T))));
+	if (J && !(Math.abs(size - J.size) / J.size > 0.25)) {
+		// same cube, moved pane: carry it along, at the same relative spot
+		var n = rects.get(pane), c = J.centroid([0, 0, 0]);
+		var dx = n.L + (c[0] - old.L) / (old.R - old.L) * (n.R - n.L) - c[0];
+		var dy = n.T + (c[1] - old.T) / (old.B - old.T) * (n.B - n.T) - c[1];
+		for (var k = 0; k < J.x.length; k += 3) { J.x[k] += dx; J.x[k + 1] += dy; J.p[k] += dx; J.p[k + 1] += dy; }
+		if (mode === "rise") { lift[0] += dx; lift[1] += dy; }
+	}
 	if (!J || (!grip && Math.abs(size - J.size) / J.size > 0.25)) {
 		J = new Jelly(size);
 		pane = home; mode = "float"; blend = 1;
@@ -312,10 +324,11 @@ function box(q) {
 	var r = rects.get(q), m = 1;
 	return { L: r.L + m, T: r.T + m, R: r.R - m, B: r.B - m, vx: (r.L + r.R) / 2, vy: (r.T + r.B) / 2, F: F, D: 0.9 * J.size };
 }
-// resting spot of the idle spin: the middle of the pane
+// resting spot of the idle spin: the middle of the pane, or on phones the middle of the first pane's
+// right gutter (4 cells wide, kept free of text in base.css)
 function anchor() {
-	var r = rects.get(pane);
-	return [r.L + (r.R - r.L) / 2, r.T + (r.B - r.T) / 2 + Math.sin(clock * 1.3) * 4, 0];
+	var r = rects.get(pane), x = narrow.matches && pane === home ? r.R - 40 : (r.L + r.R) / 2;
+	return [x, r.T + (r.B - r.T) / 2 + Math.sin(clock * 1.3) * 4, 0];
 }
 function spinTargets() {
 	var c = anchor(), e = blend * blend * (3 - 2 * blend);
@@ -372,7 +385,8 @@ function inQuad(q, t, x, y) {
 	}
 	return true;
 }
-function pick(x, y) {
+// slop: how near a miss still counts (a fingertip is bigger than a tiny cube)
+function pick(x, y, slop) {
 	project();
 	var q = J.quads, hit = false, best = -1, bd = Infinity;
 	for (var t = 0; t < q.length; t += 4) {
@@ -383,7 +397,7 @@ function pick(x, y) {
 			if (d < bd) { bd = d; best = i; }
 		}
 	}
-	return hit ? best : -1;
+	return hit || bd <= (slop || 0) * (slop || 0) ? best : -1;
 }
 
 function grab(i) {
@@ -625,7 +639,6 @@ function drawBurst(f) {
 var last = 0;
 function frame(now) {
 	requestAnimationFrame(frame);
-	if (!wide.matches) { last = 0; return; }
 	if (!vw) measure();
 	var dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
 	last = now;
@@ -652,7 +665,7 @@ function frame(now) {
 		var target = wallInfo ? Math.min(1, J.squish() / 0.25) : 0;
 		strain += (target - strain) * Math.min(1, dt * 12);
 		if (speed > 450) { pressure = 0; cool = 0.8; }   // flung around: a bang, not a squeeze
-		var ok = wallInfo && wallInfo.next && !cool && wallInfo.push > 0.3 && wallInfo.push < 1 && speed < 140 && pspeed < 250;
+		var ok = wallInfo && wallInfo.next && !cool && wallInfo.push > 0.3 && wallInfo.push * J.size < Math.max(J.size, 60) && speed < 140 && pspeed < 250;
 		pressure = Math.max(0, Math.min(1, pressure + (ok ? dt / 0.7 : -dt * 1.5)));
 		if (pressure >= 1) pop(wallInfo);
 	} else {
@@ -670,9 +683,9 @@ function frame(now) {
 
 var suppress = false;
 addEventListener("pointerdown", function (e) {
-	if (!J || !wide.matches || e.button !== 0) return;
+	if (!J || e.button !== 0) return;
 	px = e.clientX + scrollX; py = e.clientY + scrollY;
-	var i = pick(px, py);
+	var i = pick(px, py, e.pointerType === "touch" ? 16 : 0);
 	if (i < 0) return;
 	e.preventDefault();
 	grab(i);
@@ -682,7 +695,7 @@ addEventListener("pointerdown", function (e) {
 	try { document.documentElement.setPointerCapture(e.pointerId); } catch (_) {}
 });
 addEventListener("pointermove", function (e) {
-	if (!J || !wide.matches) return;
+	if (!J) return;
 	px = e.clientX + scrollX; py = e.clientY + scrollY;
 	if (!grip) document.documentElement.style.cursor = pick(px, py) >= 0 ? "grab" : "";
 }, { passive: true });
@@ -697,18 +710,19 @@ addEventListener("pointerup", release);
 addEventListener("pointercancel", release);
 // a drag that ends over a link must not follow it
 addEventListener("click", function (e) { if (suppress) { e.preventDefault(); e.stopPropagation(); suppress = false; } }, true);
-// touch: keep the pane from scrolling when the gesture starts on the cube
+// touch: keep the page from scrolling when the gesture starts on the cube, and while dragging it
 addEventListener("touchstart", function (e) {
-	if (!J || !wide.matches) return;
+	if (!J) return;
 	var t = e.touches[0];
-	if (pick(t.clientX + scrollX, t.clientY + scrollY) >= 0) e.preventDefault();
+	if (pick(t.clientX + scrollX, t.clientY + scrollY, 16) >= 0) e.preventDefault();
 }, { passive: false });
+addEventListener("touchmove", function (e) { if (suppress) e.preventDefault(); }, { passive: false });
 
-addEventListener("resize", function () { if (wide.matches) measure(); else vw = 0; });
+addEventListener("resize", measure);
 new MutationObserver(readColours).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", readColours);
 
 readColours();
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (wide.matches) measure(); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
 requestAnimationFrame(frame);
 })();
