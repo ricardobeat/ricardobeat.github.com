@@ -2,7 +2,8 @@
    A 4x4x4 particle lattice solved with XPBD (small steps: many substeps, one iteration each).
    It lives inside one pane: the pane's rectangle, extruded into a perspective frustum, is its box.
    Bang it around and it stays put; squeeze it slowly against a wall that has a pane behind it
-   and it pops through. */
+   and it pops through. Bang it too often and it tears into smaller blocks, which fly back
+   together and heal once left alone. */
 (function () {
 "use strict";
 
@@ -19,81 +20,190 @@ var P = {
 	friction: 0.03,              // tangential velocity lost per substep while touching a wall
 	aDrag: 1e-4,                 // compliance of the pointer grip
 	maxPull: 0.2,                // the grip's pull distance is capped (× size), which caps its force
-	aFloat: 6e-4                 // compliance of the idle spin
+	aFloat: 6e-4,                // compliance of the idle spin
+	// tearing: joints wear out under fast deformation while the piece touches a wall
+	rateSafe: 8,                 // strain rate (1/s) a joint takes without harm
+	wearRate: 1 / 350,           // damage per unit of excess strain rate per second, summed over a joint's links
+	soften: 4,                   // a joint's links get (1 + soften × damage) times more compliant as it wears
+	fallGain: 65                 // landing on the floor without being held wears this many times faster
 };
 
 // ---- soft body ----
 
-function Jelly(size) {
-	var n = N * N * N, i, j, k, a, b, c, d;
+/* The body is one or more blocks: boxes of the N×N×N lattice, given by their lowest and highest
+   lattice coordinates (inclusive). A whole cube is one block; tearing it splits a block in two along
+   a lattice plane, and the particles on that plane are duplicated so each half keeps its own face.
+   Blocks share nothing but the pairwise push that keeps them from passing through each other. */
+function Jelly(size, blocks) {
+	blocks = blocks || [{ lo: [0, 0, 0], hi: [N - 1, N - 1, N - 1] }];
+	var n = 0, i, j, k, a, b, c, d, B;
+	for (B = 0; B < blocks.length; B++) {
+		d = blocks[B].d = [0, 1, 2].map(function (e) { return blocks[B].hi[e] - blocks[B].lo[e] + 1; });
+		blocks[B].start = n; blocks[B].count = d[0] * d[1] * d[2]; n += blocks[B].count;
+	}
 	this.size = size;
 	this.n = n;
+	this.blocks = blocks;
 	this.x = new Float64Array(3 * n);    // positions
 	this.p = new Float64Array(3 * n);    // positions at substep start
 	this.v = new Float64Array(3 * n);
 	this.v0 = new Float64Array(3 * n);   // velocity at substep start (for restitution)
-	this.rest = new Float64Array(3 * n); // rest shape, centred on the origin
+	this.rest = new Float64Array(3 * n); // rest shape, centred on the origin (pieces keep their place in the whole cube)
 	this.contact = new Uint8Array(n);    // walls touched during the last step: 1 left 2 right 4 top 8 bottom
+	this.blk = new Int32Array(n);        // block of each particle
+	this.lat = new Int32Array(3 * n);    // lattice coordinates of each particle
 
-	var id = function (i, j, k) { return i + N * (j + N * k); };
-	for (k = 0; k < N; k++) for (j = 0; j < N; j++) for (i = 0; i < N; i++) {
-		a = 3 * id(i, j, k);
-		this.rest[a] = (i / (N - 1) - 0.5) * size;
-		this.rest[a + 1] = (j / (N - 1) - 0.5) * size;
-		this.rest[a + 2] = (k / (N - 1) - 0.5) * size;
-	}
+	var ca = [], cb = [], cr = [], cc = [], planes = [], cpl = [], quads = [], qrim = [], qblock = [], faces = [], tets = [];
+	// corner bits: 1 = +x, 2 = +y, 4 = +z. Every lattice cell is split into 6 tetrahedra around its main
+	// diagonal (corner 0 to 7), the same everywhere so neighbours share faces. Keeping each one's signed
+	// volume makes the jelly incompressible and stops it turning inside out.
+	var TETS = [[0, 1, 3, 7], [0, 3, 2, 7], [0, 2, 6, 7], [0, 6, 4, 7], [0, 4, 5, 7], [0, 5, 1, 7]];
+	for (B = 0; B < blocks.length; B++) {
+		var bl = blocks[B], lo = bl.lo; d = bl.d;
+		var id = function (i, j, k) { return bl.start + i + d[0] * (j + d[1] * k); };
+		for (k = 0; k < d[2]; k++) for (j = 0; j < d[1]; j++) for (i = 0; i < d[0]; i++) {
+			var p0 = id(i, j, k), g = [lo[0] + i, lo[1] + j, lo[2] + k];
+			this.blk[p0] = B;
+			for (a = 0; a < 3; a++) { this.lat[3 * p0 + a] = g[a]; this.rest[3 * p0 + a] = (g[a] / (N - 1) - 0.5) * size; }
+		}
 
-	// distance constraints to the 26 neighbours (each pair once): edges, face and body diagonals
-	var ca = [], cb = [], cr = [], cc = [];
-	for (k = 0; k < N; k++) for (j = 0; j < N; j++) for (i = 0; i < N; i++)
-	for (c = -1; c <= 1; c++) for (b = -1; b <= 1; b++) for (a = -1; a <= 1; a++) {
-		if (!(a > 0 || (a === 0 && (b > 0 || (b === 0 && c > 0))))) continue;
-		var i2 = i + a, j2 = j + b, k2 = k + c;
-		if (i2 < 0 || j2 < 0 || k2 < 0 || i2 >= N || j2 >= N || k2 >= N) continue;
-		var p1 = id(i, j, k), p2 = id(i2, j2, k2);
-		ca.push(p1); cb.push(p2);
-		cr.push(Math.sqrt(a * a + b * b + c * c) * size / (N - 1));
-		cc.push(Math.abs(a) + Math.abs(b) + Math.abs(c) === 1 ? P.aEdge : P.aDiag);
+		// joints: the lattice planes a block can tear along, the layers strictly inside it
+		var pid = {};
+		for (a = 0; a < 3; a++) for (var L = lo[a] + 1; L < bl.hi[a]; L++) { pid[a + "," + L] = planes.length; planes.push({ block: B, ax: a, L: L, dmg: 0 }); }
+
+		// distance constraints to the 26 neighbours (each pair once): edges, face and body diagonals
+		for (k = 0; k < d[2]; k++) for (j = 0; j < d[1]; j++) for (i = 0; i < d[0]; i++)
+		for (c = -1; c <= 1; c++) for (b = -1; b <= 1; b++) for (a = -1; a <= 1; a++) {
+			if (!(a > 0 || (a === 0 && (b > 0 || (b === 0 && c > 0))))) continue;
+			var i2 = i + a, j2 = j + b, k2 = k + c;
+			if (i2 < 0 || j2 < 0 || k2 < 0 || i2 >= d[0] || j2 >= d[1] || k2 >= d[2]) continue;
+			ca.push(id(i, j, k)); cb.push(id(i2, j2, k2));
+			cr.push(Math.sqrt(a * a + b * b + c * c) * size / (N - 1));
+			cc.push(Math.abs(a) + Math.abs(b) + Math.abs(c) === 1 ? P.aEdge : P.aDiag);
+			// the joints this link holds together: along each axis it crosses, the layers at both its ends
+			var hold = [], g1 = [lo[0] + i, lo[1] + j, lo[2] + k], st = [a, b, c];
+			for (var e = 0; e < 3; e++) if (st[e]) {
+				var m = Math.min(g1[e], g1[e] + st[e]);
+				if (pid[e + "," + m] !== undefined) hold.push(pid[e + "," + m]);
+				if (pid[e + "," + (m + 1)] !== undefined) hold.push(pid[e + "," + (m + 1)]);
+			}
+			cpl.push(hold);
+		}
+
+		// surface quads, counter-clockwise seen from outside, each with a mask of its edges (bit e: the edge
+		// from corner e to e + 1) that lie on the rim of its face, where the piece's outline is drawn
+		for (var ax = 0; ax < 3; ax++) for (var side = 0; side < 2; side++) {
+			var u = (ax + 1) % 3, w = (ax + 2) % 3, s = side * (d[ax] - 1), du = d[u] - 1, dw = d[w] - 1;
+			var at = function (pu, pw) { var q = [0, 0, 0]; q[ax] = s; q[u] = pu; q[w] = pw; return id(q[0], q[1], q[2]); };
+			var face = { quads: [], block: B };
+			for (a = 0; a < du; a++) for (b = 0; b < dw; b++) {
+				var q4 = [at(a, b), at(a + 1, b), at(a + 1, b + 1), at(a, b + 1)];
+				var rim = [b === 0, a + 1 === du, b + 1 === dw, a === 0];   // edges in the order of q4
+				if (!side) { q4.reverse(); rim = [rim[2], rim[1], rim[0], rim[3]]; }
+				face.quads.push(quads.length / 4);
+				qblock.push(B);
+				qrim.push(rim[0] | rim[1] << 1 | rim[2] << 2 | rim[3] << 3);
+				quads.push.apply(quads, q4);
+			}
+			faces.push(face);
+		}
+
+		for (k = 0; k < d[2] - 1; k++) for (j = 0; j < d[1] - 1; j++) for (i = 0; i < d[0] - 1; i++) {
+			var cn = [];
+			for (c = 0; c < 8; c++) cn.push(id(i + (c & 1), j + (c >> 1 & 1), k + (c >> 2 & 1)));
+			TETS.forEach(function (t) { tets.push(cn[t[0]], cn[t[1]], cn[t[2]], cn[t[3]]); });
+		}
 	}
 	this.ca = Int32Array.from(ca); this.cb = Int32Array.from(cb);
 	this.cr = Float64Array.from(cr); this.cc = Float64Array.from(cc);
-
-	// surface quads, counter-clockwise seen from outside; face outlines for drawing
-	var quads = [], faces = [];
-	for (var ax = 0; ax < 3; ax++) for (var side = 0; side < 2; side++) {
-		var u = (ax + 1) % 3, w = (ax + 2) % 3, s = side * (N - 1);
-		var at = function (pu, pw) { var q = [0, 0, 0]; q[ax] = s; q[u] = pu; q[w] = pw; return id(q[0], q[1], q[2]); };
-		var face = { quads: [], loop: [] };
-		for (a = 0; a < N - 1; a++) for (b = 0; b < N - 1; b++) {
-			var q4 = [at(a, b), at(a + 1, b), at(a + 1, b + 1), at(a, b + 1)];
-			if (!side) q4.reverse();
-			face.quads.push(quads.length / 4);
-			quads.push.apply(quads, q4);
-		}
-		for (a = 0; a < N - 1; a++) face.loop.push(at(a, 0));
-		for (b = 0; b < N - 1; b++) face.loop.push(at(N - 1, b));
-		for (a = N - 1; a > 0; a--) face.loop.push(at(a, N - 1));
-		for (b = N - 1; b > 0; b--) face.loop.push(at(0, b));
-		faces.push(face);
-	}
+	this.cc0 = Float64Array.from(cc);   // compliance when undamaged
+	this.planes = planes;
+	this.cpl = cpl;                      // per link: indices of the joints it holds
+	this.len = null;                     // link lengths at the last wear() call
 	this.quads = Int32Array.from(quads);
+	this.qblock = Int32Array.from(qblock);
+	this.qrim = Uint8Array.from(qrim);
 	this.faces = faces;
-
-	// every lattice cell split into 6 tetrahedra around its main diagonal (corner 0 to corner 7;
-	// corner bits: 1 = +x, 2 = +y, 4 = +z). Same diagonal everywhere, so neighbours share faces.
-	// Keeping each one's signed volume makes the jelly incompressible and stops it turning inside out.
-	var TETS = [[0, 1, 3, 7], [0, 3, 2, 7], [0, 2, 6, 7], [0, 6, 4, 7], [0, 4, 5, 7], [0, 5, 1, 7]];
-	var tets = [];
-	for (k = 0; k < N - 1; k++) for (j = 0; j < N - 1; j++) for (i = 0; i < N - 1; i++) {
-		var cn = [];
-		for (c = 0; c < 8; c++) cn.push(id(i + (c & 1), j + (c >> 1 & 1), k + (c >> 2 & 1)));
-		TETS.forEach(function (t) { tets.push(cn[t[0]], cn[t[1]], cn[t[2]], cn[t[3]]); });
-	}
 	this.tets = Int32Array.from(tets);
 	this.x.set(this.rest);
 	this.tv0 = new Float64Array(tets.length / 4);
 	for (i = 0; i < this.tv0.length; i++) this.tv0[i] = this.tetVolume(i);
 }
+
+// particle of block B at lattice coordinates g
+Jelly.prototype.at = function (B, g) {
+	var bl = this.blocks[B], lo = bl.lo, d = bl.d;
+	return bl.start + (g[0] - lo[0]) + d[0] * ((g[1] - lo[1]) + d[1] * (g[2] - lo[2]));
+};
+
+// a copy with block B torn in two along lattice axis ax at layer L (lo < L < hi), carrying over the
+// motion; the halves get a small kick apart. old[i] maps each new particle to the one it came from.
+Jelly.prototype.split = function (B, ax, L) {
+	var src = [], blocks = [];
+	this.blocks.forEach(function (bl, b) {
+		if (b !== B) { blocks.push({ lo: bl.lo.slice(), hi: bl.hi.slice() }); src.push(b); return; }
+		var h1 = bl.hi.slice(), l2 = bl.lo.slice();
+		h1[ax] = L; l2[ax] = L;
+		blocks.push({ lo: bl.lo.slice(), hi: h1 }, { lo: l2, hi: bl.hi.slice() });
+		src.push(b, b);
+	});
+	var J = new Jelly(this.size, blocks), old = new Int32Array(J.n), i, e;
+	for (i = 0; i < J.n; i++) {
+		var g = [J.lat[3 * i], J.lat[3 * i + 1], J.lat[3 * i + 2]], o = old[i] = this.at(src[J.blk[i]], g);
+		for (e = 0; e < 3; e++) { J.x[3 * i + e] = this.x[3 * o + e]; J.p[3 * i + e] = this.p[3 * o + e]; J.v[3 * i + e] = this.v[3 * o + e]; }
+	}
+	// push the two halves apart along the line between their centres
+	var cA = J.blockCentroid(B), cB = J.blockCentroid(B + 1);
+	var dx = cB[0] - cA[0], dy = cB[1] - cA[1], dz = cB[2] - cA[2], dl = Math.hypot(dx, dy, dz) || 1, kick = 90;
+	for (i = 0; i < J.n; i++) {
+		var sgn = J.blk[i] === B ? -1 : J.blk[i] === B + 1 ? 1 : 0;
+		if (!sgn) continue;
+		J.v[3 * i] += sgn * kick * dx / dl; J.v[3 * i + 1] += sgn * kick * dy / dl; J.v[3 * i + 2] += sgn * kick * dz / dl;
+	}
+	// joints keep their wear
+	var was = {};
+	this.planes.forEach(function (pl) { was[pl.block + "," + pl.ax + "," + pl.L] = pl.dmg; });
+	J.planes.forEach(function (pl) { pl.dmg = was[src[pl.block] + "," + pl.ax + "," + pl.L] || 0; });
+	J.soften();
+	J.old = old;
+	return J;
+};
+
+// wear the joints where pieces touch a wall by how fast the links there stretch or squash, and
+// soften worn joints. held: the piece being dragged, if any. Returns the first joint worn through.
+Jelly.prototype.wear = function (dt, held) {
+	var x = this.x, ca = this.ca, cb = this.cb, cr = this.cr, nc = ca.length, len = this.len, torn = null, contact = this.contact;
+	if (!len) { this.len = new Float64Array(nc); len = null; }
+	for (var c = 0; c < nc; c++) {
+		var a = 3 * ca[c], b = 3 * cb[c];
+		var l = Math.sqrt((x[a] - x[b]) * (x[a] - x[b]) + (x[a + 1] - x[b + 1]) * (x[a + 1] - x[b + 1]) + (x[a + 2] - x[b + 2]) * (x[a + 2] - x[b + 2]));
+		if (len && (contact[ca[c]] || contact[cb[c]])) {   // only links at the impact
+			var ex = Math.abs(l - len[c]) / cr[c] / dt - P.rateSafe;
+			if (ex > 0) {
+				var fall = (contact[ca[c]] | contact[cb[c]]) & 8 && this.blk[ca[c]] !== held;
+				ex *= P.wearRate * dt * (fall ? P.fallGain : 1);
+				for (var h = 0; h < this.cpl[c].length; h++) this.planes[this.cpl[c][h]].dmg += ex;
+			}
+		}
+		this.len[c] = l;
+	}
+	this.planes.forEach(function (pl) { if (!torn && pl.dmg >= 1) torn = pl; });
+	this.soften();
+	return torn;
+};
+Jelly.prototype.soften = function () {
+	for (var c = 0; c < this.cc.length; c++) {
+		var d = 0, hold = this.cpl[c];
+		for (var h = 0; h < hold.length; h++) d = Math.max(d, this.planes[hold[h]].dmg);
+		this.cc[c] = this.cc0[c] * (1 + P.soften * Math.min(1, d));
+	}
+};
+
+Jelly.prototype.blockCentroid = function (B) {
+	var bl = this.blocks[B], x = this.x, s = [0, 0, 0];
+	for (var i = bl.start; i < bl.start + bl.count; i++) { s[0] += x[3 * i]; s[1] += x[3 * i + 1]; s[2] += x[3 * i + 2]; }
+	return [s[0] / bl.count, s[1] / bl.count, s[2] / bl.count];
+};
 
 Jelly.prototype.tetVolume = function (t) {
 	var x = this.x, T = this.tets, a = 3 * T[4 * t], b = 3 * T[4 * t + 1], c = 3 * T[4 * t + 2], d = 3 * T[4 * t + 3];
@@ -108,7 +218,7 @@ Jelly.prototype.tetVolume = function (t) {
 Jelly.prototype.squish = function () {
 	var x = this.x, s = 0, n = 0;
 	for (var c = 0; c < this.ca.length; c++) {
-		if (this.cc[c] !== P.aEdge) continue;
+		if (this.cc0[c] !== P.aEdge) continue;
 		var a = 3 * this.ca[c], b = 3 * this.cb[c];
 		var l = Math.sqrt((x[a] - x[b]) * (x[a] - x[b]) + (x[a + 1] - x[b + 1]) * (x[a + 1] - x[b + 1]) + (x[a + 2] - x[b + 2]) * (x[a + 2] - x[b + 2]));
 		s += Math.max(0, 1 - l / this.cr[c]); n++;
@@ -148,6 +258,7 @@ Jelly.prototype.step = function (dt, env) {
 	var box = env.box, pin = env.pin, grav = env.gravity;
 	var damp = Math.exp(-P.damp * h), contact = this.contact;
 	contact.fill(0);
+	var torn = this.blocks.length > 1, blk = this.blk, lat = this.lat, R = 0.7 * this.size / (N - 1);
 
 	for (s = 0; s < sub; s++) {
 		// predict
@@ -203,6 +314,20 @@ Jelly.prototype.step = function (dt, env) {
 				if (el > cap) f *= cap / el;   // a far target pulls no harder than one at the cap
 				x[a] += ex * f; x[a + 1] += ey * f; x[a + 2] += ez * f;
 			}
+		}
+
+		// pieces push each other away, so they don't pass through one another. The particles of a
+		// torn seam start on top of each other (same lattice spot): those pairs are left alone.
+		if (torn) for (i = 0; i < n; i++) for (var j = i + 1; j < n; j++) {
+			if (blk[i] === blk[j]) continue;
+			a = 3 * i; b = 3 * j;
+			if (lat[a] === lat[b] && lat[a + 1] === lat[b + 1] && lat[a + 2] === lat[b + 2]) continue;
+			var qx = x[a] - x[b], qy = x[a + 1] - x[b + 1], qz = x[a + 2] - x[b + 2], q2 = qx * qx + qy * qy + qz * qz;
+			if (q2 >= R * R || q2 < 1e-12) continue;
+			var ql = Math.sqrt(q2), push = (R - ql) / 2 / ql;
+			qx *= push; qy *= push; qz *= push;
+			x[a] += qx; x[a + 1] += qy; x[a + 2] += qz;
+			x[b] -= qx; x[b + 1] -= qy; x[b + 2] -= qz;
 		}
 
 		// walls: the pane rectangle seen through a perspective camera, so the projected cube never
@@ -338,10 +463,13 @@ function measure() {
 		J = new Jelly(size);
 		pane = home; mode = "float"; blend = 1;
 		var c = anchor(); J.place(c[0], c[1], c[2]);
-		floatPin = { idx: new Int32Array(J.n), t: new Float64Array(3 * J.n), a: new Float64Array(J.n), cap: Infinity };
-		for (var i = 0; i < J.n; i++) floatPin.idx[i] = i;
-		spinTargets(); J.x.set(floatPin.t);
+		makeFloatPin(); spinTargets(); J.x.set(floatPin.t);
 	}
+}
+
+function makeFloatPin() {
+	floatPin = { idx: new Int32Array(J.n), t: new Float64Array(3 * J.n), a: new Float64Array(J.n), cap: Infinity };
+	for (var i = 0; i < J.n; i++) floatPin.idx[i] = i;
 }
 
 function box(q) {
@@ -427,13 +555,14 @@ function pick(x, y, slop) {
 function grab(i) {
 	var x = J.x, R = 0.75 * J.size, idx = [], off = [], al = [];
 	for (var j = 0; j < J.n; j++) {
+		if (J.blk[j] !== J.blk[i]) continue;   // a torn piece comes away on its own
 		var dx = x[3 * j] - x[3 * i], dy = x[3 * j + 1] - x[3 * i + 1], dz = x[3 * j + 2] - x[3 * i + 2];
 		var d = Math.sqrt(dx * dx + dy * dy + dz * dz);
 		if (d > R) continue;
 		idx.push(j); off.push(dx, dy, dz);
 		al.push(P.aDrag / Math.max(1 - d / R, 0.1));
 	}
-	grip = { z: x[3 * i + 2], off: off, pin: { idx: Int32Array.from(idx), t: new Float64Array(off.length), a: Float64Array.from(al), cap: P.maxPull * J.size } };
+	grip = { i: i, z: x[3 * i + 2], off: off, pin: { idx: Int32Array.from(idx), t: new Float64Array(off.length), a: Float64Array.from(al), cap: P.maxPull * J.size } };
 	mode = "free"; blend = 0; idle = 0;
 }
 function gripTargets() {
@@ -536,6 +665,7 @@ function draw() {
 
 	// shadow on the pane floor
 	J.centroid(cen);
+	var bc = J.blocks.map(function (bl, B) { return J.blockCentroid(B); });
 	var bottom = -Infinity, minx = Infinity, maxx = -Infinity;
 	for (i = 0; i < J.n; i++) { if (sy[i] > bottom) bottom = sy[i]; if (sx[i] < minx) minx = sx[i]; if (sx[i] > maxx) maxx = sx[i]; }
 	var hgt = Math.max(0, r.B - bottom), fade = Math.max(0, 1 - hgt / (r.B - r.T));
@@ -563,15 +693,16 @@ function draw() {
 		return (x[3 * q[a] + 2] + x[3 * q[a + 2] + 2]) - (x[3 * q[c] + 2] + x[3 * q[c + 2] + 2]);
 	});
 	ctx.lineJoin = "round";
+	ctx.lineCap = "round";
 	ctx.lineWidth = 1;
-	var shown = {};
+	var rimA = rgba(brand, (0.08 + 0.12 * outline).toFixed(3));   // outlines: 0.2, sinking to the grid's 0.08 (see `outline`)
 	order.forEach(function (t) {
-		var a = 3 * q[t], c1 = 3 * q[t + 1], c2 = 3 * q[t + 2], c3 = 3 * q[t + 3];
+		var a = 3 * q[t], c1 = 3 * q[t + 1], c2 = 3 * q[t + 2], c3 = 3 * q[t + 3], cen = bc[J.qblock[t / 4]];
 		// normal from the diagonals
 		var ux = x[c2] - x[a], uy = x[c2 + 1] - x[a + 1], uz = x[c2 + 2] - x[a + 2];
 		var vx = x[c3] - x[c1], vy = x[c3 + 1] - x[c1 + 1], vz = x[c3 + 2] - x[c1 + 2];
 		var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, nl = Math.hypot(nx, ny, nz) || 1;
-		// bulge: lean the normal toward the direction from the cube centre to this quad, so a face
+		// bulge: lean the normal toward the direction from the piece's centre to this quad, so a face
 		// reads as slightly rounded and a highlight slides across it as it turns toward the light
 		var mx = (x[a] + x[c1] + x[c2] + x[c3]) / 4 - cen[0], my = (x[a + 1] + x[c1 + 1] + x[c2 + 1] + x[c3 + 1]) / 4 - cen[1], mz = (x[a + 2] + x[c1 + 2] + x[c2 + 2] + x[c3 + 2]) / 4 - cen[2], ml = Math.hypot(mx, my, mz) || 1;
 		if (mx * nx + my * ny + mz * nz < 0) ml = -ml;   // keep the lean on the same side as the face normal
@@ -591,17 +722,17 @@ function draw() {
 		if (gleam > 0.01) { ctx.fillStyle = "rgba(255, 255, 255, " + gleam.toFixed(3) + ")"; ctx.fill(); }
 		ctx.strokeStyle = rgba(brand, 0.08);
 		ctx.stroke();
-		shown[(t / 4 / ((N - 1) * (N - 1))) | 0] = true;
-	});
-	// cube edges: the outline of each visible face
-	ctx.strokeStyle = rgba(brand, 0.2);
-	ctx.lineWidth = 1;
-	J.faces.forEach(function (f, fi) {
-		if (!shown[fi]) return;
-		ctx.beginPath();
-		f.loop.forEach(function (i, k) { k ? ctx.lineTo(sx[i], sy[i]) : ctx.moveTo(sx[i], sy[i]); });
-		ctx.closePath();
-		ctx.stroke();
+		// the piece's outline, drawn with its quad so that whatever lies in front covers it
+		var rim = J.qrim[t / 4];
+		if (rim) {
+			ctx.strokeStyle = rimA;
+			ctx.beginPath();
+			for (e = 0; e < 4; e++) if (rim >> e & 1) {
+				ctx.moveTo(sx[q[t + e]], sy[q[t + e]]);
+				ctx.lineTo(sx[q[t + (e + 1) % 4]], sy[q[t + (e + 1) % 4]]);
+			}
+			ctx.stroke();
+		}
 	});
 
 	fx.forEach(function (f) { if (f.kind === "drop") drawDrop(f); else if (f.kind === "burst") drawBurst(f); });
@@ -655,6 +786,7 @@ function frame(now) {
 	}
 	J.step(dt, { box: box(pane), gravity: gravity, pin: pin });
 	project();
+	wear(dt);
 
 	var speed = J.speed();
 	pspeed += (Math.hypot(px - lpx, py - lpy) / dt - pspeed) * Math.min(1, dt * 10);
@@ -666,7 +798,7 @@ function frame(now) {
 		var target = wallInfo ? Math.min(1, J.squish() / 0.15) : 0;
 		strain += (target - strain) * Math.min(1, dt * 12);
 		if (speed > 450) { pressure = 0; cool = 0.8; }   // flung around: a bang, not a squeeze
-		var ok = wallInfo && wallInfo.next && !cool && wallInfo.push > 0.2 && wallInfo.push * J.size < Math.max(J.size, 60) && speed < 180 && pspeed < 320;
+		var ok = wallInfo && wallInfo.next && !cool && J.blocks.length === 1 && wallInfo.push > 0.2 && wallInfo.push * J.size < Math.max(J.size, 60) && speed < 180 && pspeed < 320;
 		pressure = Math.max(0, Math.min(1, pressure + (ok ? dt / 0.5 : -dt * 1.5)));
 		if (pressure >= 1) pop(wallInfo);
 	} else {
@@ -679,6 +811,50 @@ function frame(now) {
 	glow += (Math.min(1, strain + pressure) - glow) * Math.min(1, dt * 12);
 	stepFx(dt);
 	draw();
+}
+
+// ---- tearing ----
+
+// Every joint (a lattice plane inside a piece) wears out on its own as hits shake it (see
+// Jelly.wear), getting softer as it goes, and tears once worn through: hard knocks and falls
+// gradually break the cube into smaller blocks, up to MAX_PIECES. Left alone, the pieces float back
+// up, slot together, and once they've held their place for a moment it heals into one cube again.
+var MAX_PIECES = 12, healed = 0, tearCool = 0;   // tearCool: neighbouring joints wear out together; stagger their tears
+// 0..1 strength of the piece outlines. While the pieces fly back together it sinks to the grid lines'
+// strength (the cuts run along grid lines, so the seams vanish into the grid), and comes back after
+// the cube heals.
+var outline = 1;
+function wear(dt) {
+	var worn = J.wear(dt, grip ? J.blk[grip.i] : -1);
+	tearCool = Math.max(0, tearCool - dt);
+	if (worn && !tearCool && J.blocks.length < MAX_PIECES) { tear(worn); tearCool = 0.4; }
+	outline += ((J.blocks.length > 1 && mode !== "free" ? 0 : 1) - outline) * Math.min(1, dt * 4);
+	if (J.blocks.length > 1 && mode === "float" && blend >= 1) {
+		healed += dt;
+		if (healed > 0.8) heal();
+	} else healed = 0;
+}
+function tear(joint) {
+	var c = J.blockCentroid(joint.block), gi = grip ? grip.i : -1;
+	J = J.split(joint.block, joint.ax, joint.L);
+	makeFloatPin();
+	if (gi >= 0) {   // keep holding the piece under the pointer
+		for (var i = 0; i < J.n; i++) if (J.old[i] === gi) { var z = grip.z; grab(i); grip.z = z; break; }
+	}
+	crumbs(c);
+}
+function heal() {
+	J = new Jelly(J.size);
+	makeFloatPin(); spinTargets(); J.x.set(floatPin.t); J.p.set(J.x);
+	healed = 0;
+}
+// a little spray where it tore
+function crumbs(c) {
+	var b = box(pane), s = b.F / (b.F - c[2]), x0 = b.vx + (c[0] - b.vx) * s, y0 = b.vy + (c[1] - b.vy) * s;
+	for (var i = 0; i < 10; i++) {
+		var ang = Math.random() * 2 * Math.PI, sp = 150 + Math.random() * 350;
+		fx.push({ kind: "drop", x: x0, y: y0, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 150, r: 1.5 + Math.random() * 3, t: 0, life: 0.4 + Math.random() * 0.4 });
+	}
 }
 
 // ---- input ----
