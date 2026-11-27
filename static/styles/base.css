@@ -369,9 +369,9 @@ html { overflow-y: auto; }
 .q-card     { --cx: 100%; --cy: 100%; }
 .q-projects { --cx: 50%;  --cy: 100%; }
 .q-experiments { --cx: 0%; --cy: 100%; }
-.q-blog     { --cx: 100%; --cy: 0%;   }
+.q-blog     { --cx: 100%; --cy: 100%;   }
 .q-linkroll { --cx: 0%;   --cy: 0%;   }
-.q-devlog   { --cx: 100%; --cy: 0%;   }
+.q-devlog   { --cx: 100%; --cy: 100%;   }
 .q-links    { --cx: 0%;   --cy: 0%;   }
 
 /* fine checkerboard (same 2px dither as the row hover) over the whole page.
@@ -466,21 +466,25 @@ body::before {
 :root[data-theme="light"] .theme-toggle button[aria-pressed="true"] { background: var(--paper); color: var(--ink-2); }
 .theme-toggle button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }   /* inside, or the clip hides it */
 
-/* blinking block caret on its own grid row, right after the hovered pane's content, like a
-   terminal prompt waiting for input. The row is one cell tall; the block is drawn centred in it:
-   a character cell a bit taller than the capitals, in whole pixels to stay crisp. */
-.q.lit > :last-child::after {
+/* blinking block caret right after the hovered pane's heading, like a terminal prompt waiting
+   for input: a character cell a bit taller than the capitals, in whole pixels to stay crisp.
+   It's inline, one character wide, so the heading never reflows on hover. */
+.q.lit > .label::after,
+.q.lit > .card > .label::after {
   content: "";
-  display: block;
+  display: inline-block;
   width: 1ch;
-  height: var(--cell);
-  margin-bottom: calc(-1 * var(--cell));   /* takes no space, so the pane never reflows on hover */
+  height: 1lh;
+  margin-left: 1ch;
+  vertical-align: top;
   --caret-h: 1em;
   --caret-h: round(1cap + 0.3em, 1px);
   background: linear-gradient(var(--heading), var(--heading)) center / 100% var(--caret-h) no-repeat;
   animation: caret 1s steps(1) infinite;
 }
 @keyframes caret { 50% { opacity: 0; } }
+/* the name: the caret sits flush against its blue block, no gap */
+.q.lit > .card > .label::after { margin-left: 0; }
 
 
 /* linkroll: title, with the address in grey on the line below (cut with an ellipsis) */
@@ -528,7 +532,7 @@ body::before {
 }
 /* left column: post details on top (top-aligned), More posts at the bottom, sized to fit */
 .q-side { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; min-width: 0; box-shadow: inset -1px 0 0 var(--dot); }
-.q-meta    { --cx: 100%; --cy: 0%;   justify-content: flex-start; box-shadow: inset 0 -1px 0 var(--dot); }
+.q-meta    { --cx: 100%; --cy: 100%;   justify-content: flex-start; box-shadow: inset 0 -1px 0 var(--dot); }
 .q-more    { --cx: 100%; --cy: 100%; }
 .q-article { --cx: 0%;   --cy: 50%; justify-content: flex-start; }
 .q-article > .scroll {
@@ -599,8 +603,17 @@ body::before {
 .posts li.archived > * { opacity: 0.55; transition: opacity 0.2s ease; }
 .posts li.archived:hover > * { opacity: 1; }
 
-/* the name: dark text on a blue block (inline padding doesn't change the row height) */
-.q-card h1 .inv { background: color-mix(in oklab, var(--brand) 80%, transparent); color: var(--paper); padding: 2px 0.75ch; margin-left: -0.75ch; }
+/* the name: off-white text on a deep blue block that hugs the characters, like a terminal cell background:
+   exactly the caret's height and position (same size formula, same box), in whole pixels */
+.q-card h1 .inv {
+  --inv-h: 1em;
+  --inv-h: calc(round(1cap + 0.3em, 1px) + 2px);   /* the caret height, plus 1px above and below */
+  --inv-bg: color-mix(in oklab, var(--brand) 45%, black);   /* deep blue, dark enough for off-white text in both themes */
+  background: linear-gradient(var(--inv-bg), var(--inv-bg)) center / 100% var(--inv-h) no-repeat;
+  /* a full line-height box, top-aligned like the caret, so the block lands on exactly the same pixels */
+  display: inline-block; height: 1lh; vertical-align: top;
+  color: #eef1f4; padding: 0 0.75ch; margin-left: -0.75ch;   /* off-white */
+}
 
 @media (max-width: 620px) {
   /* experiments keep their one-row layout: same spacing as projects */
@@ -618,4 +631,36 @@ body::before {
   :root { --brand: oklch(50% 0.23 259); }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --brand: oklch(70% 0.17 250); } }
   :root[data-theme="dark"] { --brand: oklch(70% 0.17 250); }
+}
+
+/* ---- post page, rail variant: a 240px recent-posts sidebar on the left, the title back in the
+   article. The sidebar widens on hover over the article, never pushing it. ---- */
+.quad.split.rail { grid-template-columns: 240px minmax(0, 1fr); }
+.q-rail-slot { position: relative; min-width: 0; min-height: 0; }
+.q-rail {
+  position: absolute; inset: 0 auto 0 0; z-index: 20;
+  width: 240px; max-width: 60vw;
+  background: var(--paper); box-shadow: inset -1px 0 0 var(--dot);
+  display: grid; grid-template-rows: minmax(0, 1fr) auto;   /* back button pane on top, recent posts pane at the bottom */
+}
+.q-rail-top { --cx: 100%; --cy: 0%; justify-content: flex-start; box-shadow: inset 0 -1px 0 var(--dot); }
+/* only the recent posts pane widens on hover, spilling over the article */
+.q-recent {
+  --cx: 100%; --cy: 100%;
+  position: relative; width: 240px; max-width: 60vw; justify-self: start;
+  background: var(--paper); box-shadow: inset -1px 0 0 var(--dot);
+  transition: width 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.25s ease;
+}
+.q-recent:hover { width: 480px; box-shadow: inset -1px 0 0 var(--line-2), 8px 0 24px -12px rgba(0, 0, 0, 0.35); }
+.q-recent .posts li.current a { color: var(--heading); font-weight: 500; }
+.q-recent > .label { display: block; font-size: var(--fs-small); font-weight: 700; }
+.rail .q-article > .scroll { padding-top: calc(3 * var(--cell)); max-width: calc(86 * var(--ch)); }
+.post-head { margin-bottom: calc(2 * var(--cell)); }
+.post-head .toc { margin-top: var(--cell); }
+@media (max-width: 760px) {
+  .quad.split.rail { grid-template-columns: 1fr; }
+  .q-rail-slot { order: 1; }   /* phones: the post first, recent posts below it */
+  .q-rail { position: static; width: auto; max-width: none; box-shadow: inset 0 -1px 0 var(--dot); }
+  .q-recent, .q-recent:hover { width: auto; max-width: none; box-shadow: none; }
+  .rail .q-article > .scroll { padding-top: var(--cell); }
 }

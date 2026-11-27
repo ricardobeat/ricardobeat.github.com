@@ -1,33 +1,34 @@
 {{ define "main" }}
-<div class="quad split">
-	<div class="q-side" style="view-transition-name: meta">
-		<aside data-cx="1" data-cy="0" class="q q-meta lit">
+<div class="quad split rail">
+	{{/* the column is a fixed 240px; the sidebar inside overlays the article when it widens on hover */}}
+	<div class="q-rail-slot">
+		<div class="q-rail" style="view-transition-name: meta">
+		<div data-cx="1" data-cy="0" class="q q-rail-top lit">
 			<a href="/" class="back">← Ricardo Tomasi</a>
+		</div>
+		<nav data-cx="1" data-cy="1" class="q q-recent blog">
+			<h2 class="label">Recent posts</h2>
 			<div class="scroll">
+				<ul class="posts">
+					{{ $cur := .Permalink }}
+					{{ range first 4 (where site.RegularPages "Section" .Section).ByDate.Reverse }}
+					<li{{ if eq .Permalink $cur }} class="current"{{ end }}><time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "02 Jan 2006" }}</time> <span class="title"><a href="{{ .RelPermalink }}" title="{{ .Title }}">{{ .Title }}</a></span></li>
+					{{ end }}
+				</ul>
+			</div>
+		</nav>
+		</div>
+	</div>
+
+	<article data-cx="0" data-cy="0.5" class="q q-article post" style="view-transition-name: article">
+		<div class="scroll">
+			<header class="post-head">
 				<time class="label" datetime="{{ .Date.Format "2006-01-02T15:04:05Z07:00" }}">{{ .Date.Format "02 Jan 2006" }}{{ if .Params.archived }} <span class="badge badge-warm">archived</span>{{ end }}</time>
 				<h1 class="post-title">{{ .Title }}{{ with .Params.badge }} <span class="badge">{{ . }}</span>{{ end }}</h1>
 				{{ with .TableOfContents }}{{ if findRE "<li>" . }}
 				<div class="toc">{{ . }}</div>
 				{{ end }}{{ end }}
-			</div>
-		</aside>
-		{{ $more := where (where site.RegularPages "Section" .Section) "Permalink" "ne" .Permalink }}
-		{{ with $more }}
-		<nav data-cx="1" data-cy="1" class="q q-more blog">
-			<h2 class="label">More posts</h2>
-			<div class="scroll">
-				<ul class="posts">
-					{{ range first 5 .ByDate.Reverse }}
-					<li><time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "02 Jan 2006" }}</time> <span class="title"><a href="{{ .RelPermalink }}">{{ .Title }}</a></span></li>
-					{{ end }}
-				</ul>
-			</div>
-		</nav>
-		{{ end }}
-	</div>
-
-	<article data-cx="0" data-cy="0.5" class="q q-article post" style="view-transition-name: article">
-		<div class="scroll">
+			</header>
 			{{ .Content }}
 		</div>
 	</article>
