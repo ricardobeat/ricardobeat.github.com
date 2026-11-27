@@ -607,6 +607,11 @@ body::before {
   .q-experiments .posts li, .q-experiments .posts li:last-child { margin-bottom: 0; }
 }
 
+/* home: the squishy cube's canvas, over the panes. It never takes the pointer: the script picks
+   the cube itself, so everything around it stays clickable. Wide screens only. */
+.jelly { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 50; pointer-events: none; }
+@media (max-width: 760px) { .jelly { display: none; } }
+
 /* wide-gamut screens: a more vivid brand blue, same hue and lightness (sRGB screens keep the hex) */
 @media (color-gamut: p3) {
   :root { --brand: oklch(50% 0.23 259); }
