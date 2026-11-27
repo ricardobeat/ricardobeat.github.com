@@ -1,19 +1,23 @@
 # Linkroll on the home page, picked from
 # https://news.ycombinator.com/favorites?id=ricardobeat
-# year: when it was posted to HN
+# year, month: when it was posted to HN
 - title: "Maybe the default settings are too high"
   url: "https://www.raptitude.com/2025/12/maybe-the-default-settings-are-too-high/"
   year: 2025
+  month: 12
   site: "raptitude.com"
 - title: "Show HN: Real-time AI (audio/video in, voice out) on an M3 Pro with Gemma E2B"
   url: "https://github.com/fikrikarim/parlor"
   year: 2026
+  month: 4
   site: "github.com/fikrikarim"
 - title: "Turtletoy"
   url: "https://turtletoy.net/"
   year: 2025
+  month: 12
   site: "turtletoy.net"
 - title: "I opened a bookshop. It was the best, worst thing I've ever done"
   url: "https://www.ft.com/content/cc77c2c9-3415-4b96-af76-65f04d761a85"
   year: 2025
+  month: 12
   site: "ft.com"

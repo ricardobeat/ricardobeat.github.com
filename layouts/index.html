@@ -40,7 +40,7 @@
 			<div class="scroll">
 				<ul class="posts">
 					{{ range (where site.RegularPages "Section" "posts").ByDate.Reverse }}
-					<li{{ if .Params.archived }} class="archived"{{ end }}><time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "02 Jan 2006" }}</time> <span class="title"><a href="{{ .RelPermalink }}">{{ .Title }}</a>{{ with .Params.badge }} <span class="badge">{{ . }}</span>{{ end }}</span></li>
+					<li{{ if .Params.archived }} class="archived"{{ end }}><time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "Jan 2006" }}</time> <span class="title"><a href="{{ .RelPermalink }}">{{ .Title }}</a>{{ with .Params.badge }} <span class="badge">{{ . }}</span>{{ end }}</span></li>
 					{{ end }}
 				</ul>
 			</div>
@@ -74,7 +74,7 @@
 				<h3 class="proj">{{ .name }}</h3>
 				<ul class="posts">
 					{{ range .pages }}
-					<li><time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "02 Jan 2006" }}</time> <span class="title"><a href="{{ .RelPermalink }}">{{ .Title }}</a></span></li>
+					<li><time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "Jan 2006" }}</time> <span class="title"><a href="{{ .RelPermalink }}">{{ .Title }}</a></span></li>
 					{{ end }}
 				</ul>
 				{{ end }}
@@ -88,7 +88,7 @@
 			<div class="scroll">
 				<ul class="projects linkroll">
 					{{ range hugo.Data.linkroll }}
-					<li><time>{{ .year }}</time><span class="lr"><a href="{{ .url }}">{{ .title }}</a><span class="addr">{{ .url | strings.TrimPrefix "https://" | strings.TrimPrefix "http://" | strings.TrimPrefix "www." | strings.TrimSuffix "/" }}</span></span></li>
+					<li>{{ $e := . }}{{ with .month }}{{ $d := time.AsTime (printf "%d-%02d-01" $e.year .) }}<time datetime="{{ $d.Format "2006-01" }}">{{ $d.Format "Jan 2006" }}</time>{{ else }}<time datetime="{{ .year }}">{{ .year }}</time>{{ end }}<span class="lr"><a href="{{ .url }}" target="_blank" rel="noopener noreferrer">{{ .title }}<svg class="ext" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5h5.5V7M8.5 1.5L1.5 8.5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a><span class="addr">{{ .url | strings.TrimPrefix "https://" | strings.TrimPrefix "http://" | strings.TrimPrefix "www." | strings.TrimSuffix "/" }}</span></span></li>
 					{{ end }}
 				</ul>
 			</div>

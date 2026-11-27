@@ -2,7 +2,7 @@
 <div class="quad split rail">
 	{{/* the column is a fixed 240px; the sidebar inside overlays the article when it widens on hover */}}
 	<div class="q-rail-slot">
-		<div class="q-rail" style="view-transition-name: meta">
+		<div class="q-rail">
 		<div data-cx="1" data-cy="0" class="q q-rail-top lit">
 			<a href="/" class="back">← Ricardo Tomasi</a>
 		</div>
@@ -12,7 +12,7 @@
 				<ul class="posts">
 					{{ $cur := .Permalink }}
 					{{ range first 4 (where site.RegularPages "Section" .Section).ByDate.Reverse }}
-					<li{{ if eq .Permalink $cur }} class="current"{{ end }}><time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "02 Jan 2006" }}</time> <span class="title"><a href="{{ .RelPermalink }}" title="{{ .Title }}">{{ .Title }}</a></span></li>
+					<li{{ if eq .Permalink $cur }} class="current"{{ end }}><time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "Jan 2006" }}</time> <span class="title"><a href="{{ .RelPermalink }}" title="{{ .Title }}">{{ .Title }}</a></span></li>
 					{{ end }}
 				</ul>
 			</div>
@@ -20,18 +20,26 @@
 		</div>
 	</div>
 
-	<article data-cx="0" data-cy="0.5" class="q q-article post" style="view-transition-name: article">
+	<article data-cx="0" data-cy="0.5" class="q q-article post">
 		<div class="scroll">
 			<header class="post-head">
-				<time class="label" datetime="{{ .Date.Format "2006-01-02T15:04:05Z07:00" }}">{{ .Date.Format "02 Jan 2006" }}{{ if .Params.archived }} <span class="badge badge-warm">archived</span>{{ end }}</time>
+				<time class="label" datetime="{{ .Date.Format "2006-01-02T15:04:05Z07:00" }}">{{ .Date.Format "Jan 2006" }}{{ if .Params.archived }} <span class="badge badge-warm">archived</span>{{ end }}{{ range .Params.tags }} <span class="badge tag">{{ . }}</span>{{ end }}</time>
 				<h1 class="post-title">{{ .Title }}{{ with .Params.badge }} <span class="badge">{{ . }}</span>{{ end }}</h1>
 				{{ with .TableOfContents }}{{ if findRE "<li>" . }}
 				<div class="toc">{{ . }}</div>
 				{{ end }}{{ end }}
 			</header>
-			{{ .Content }}
+			<div class="post-body">{{ .Content }}</div>
 		</div>
 	</article>
 </div>
+<script>
+/* each tag gets a hue from the FNV-1a hash of its name, so the same tag is always the same colour */
+document.querySelectorAll(".post-head .tag").forEach(function (el) {
+	var h = 0x811c9dc5, b = new TextEncoder().encode(el.textContent.trim());
+	for (var i = 0; i < b.length; i++) { h ^= b[i]; h = Math.imul(h, 0x01000193) >>> 0; }
+	el.style.setProperty("--hue", h % 360);
+});
+</script>
 {{ partial "panes-script.html" . }}
 {{ end }}
