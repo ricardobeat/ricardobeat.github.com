@@ -11,14 +11,14 @@ var N = 4;                       // particles per edge
 var P = {
 	sub: 12,                     // substeps per frame
 	g: 2400,                     // gravity, px/s²
-	aEdge: 6e-4,                 // compliance of lattice edges (inverse stiffness)
-	aDiag: 1.2e-3,               // compliance of face and body diagonals
+	aEdge: 2.5e-4,               // compliance of lattice edges (inverse stiffness)
+	aDiag: 5e-4,                 // compliance of face and body diagonals
 	aVol: 0,                     // compliance of the tetrahedron volumes: 0 = incompressible
 	damp: 2.0,                   // velocity damping, 1/s
 	bounce: 0.35,                // restitution against the walls
 	friction: 0.03,              // tangential velocity lost per substep while touching a wall
 	aDrag: 1e-4,                 // compliance of the pointer grip
-	maxPull: 0.3,                // the grip's pull distance is capped (× size), which caps its force
+	maxPull: 0.2,                // the grip's pull distance is capped (× size), which caps its force
 	aFloat: 6e-4                 // compliance of the idle spin
 };
 
@@ -269,6 +269,8 @@ var lift = [0, 0, 0];              // where the cube was when it started floatin
 var grip = null, px = 0, py = 0;   // pointer, document coordinates
 var lpx = 0, lpy = 0, pspeed = 0;  // pointer speed, px/s
 var pressure = 0, strain = 0, cool = 0, wallInfo = null;
+// 0..1: how bright the cube glows, following how hard it is pressed against a wall
+var glow = 0;
 var fx = [];                       // splash effects
 var floatPin = null, cen = [0, 0, 0];
 var col = {};
@@ -277,7 +279,7 @@ function readColours() {
 	var cs = getComputedStyle(document.documentElement);
 	col.brand = cs.getPropertyValue("--brand-rgb").trim() || "90, 168, 240";
 	col.paper = cs.getPropertyValue("--paper").trim() || "#0b1624";
-	col.warm = hexRGB(cs.getPropertyValue("--warm").trim() || "#e0a070");
+	col.hot = hexRGB(cs.getPropertyValue("--cube-hot").trim() || "#1ab8ff");
 	col.brandA = col.brand.split(",").map(Number);
 }
 function hexRGB(h) {
@@ -288,6 +290,28 @@ function hexRGB(h) {
 }
 function rgba(c, a) { return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")"; }
 function mix(a, b, t) { return [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)]; }
+// blend in CIELUV, so the brand blue brightens evenly as the cube is pressed
+var UN = 0.19784, VN = 0.46834;   // D65 white point u', v'
+function toLuv(c) {
+	var l = c.map(function (k) { k /= 255; return k <= 0.04045 ? k / 12.92 : Math.pow((k + 0.055) / 1.055, 2.4); });
+	var X = 0.4124 * l[0] + 0.3576 * l[1] + 0.1805 * l[2], Y = 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2], Z = 0.0193 * l[0] + 0.1192 * l[1] + 0.9505 * l[2];
+	var d = X + 15 * Y + 3 * Z, L = Y > 0.008856 ? 116 * Math.cbrt(Y) - 16 : 903.3 * Y;
+	return d ? [L, 13 * L * (4 * X / d - UN), 13 * L * (9 * Y / d - VN)] : [0, 0, 0];
+}
+function fromLuv(p) {
+	var L = p[0];
+	if (L <= 0) return [0, 0, 0];
+	var Y = L > 8 ? Math.pow((L + 16) / 116, 3) : L / 903.3, up = p[1] / (13 * L) + UN, vp = p[2] / (13 * L) + VN;
+	var X = Y * 9 * up / (4 * vp), Z = Y * (12 - 3 * up - 20 * vp) / (4 * vp);
+	return [3.2406 * X - 1.5372 * Y - 0.4986 * Z, -0.9689 * X + 1.8758 * Y + 0.0415 * Z, 0.0557 * X - 0.2040 * Y + 1.0570 * Z].map(function (k) {
+		k = Math.min(1, Math.max(0, k));
+		return Math.round(255 * (k <= 0.0031308 ? 12.92 * k : 1.055 * Math.pow(k, 1 / 2.4) - 0.055));
+	});
+}
+function mixLuv(a, b, t) {
+	var p = toLuv(a), q = toLuv(b);
+	return fromLuv([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]);
+}
 
 function measure() {
 	dpr = Math.min(devicePixelRatio || 1, 2);
@@ -473,13 +497,9 @@ function pop(info) {
 }
 
 function splash(info, wall, oshift) {
-	var w = info.w, ax = w.ax, size = J.size;
+	var w = info.w, ax = w.ax, size = J.size, i;
 	var x0 = ax ? info.x + oshift : wall, y0 = ax ? wall : info.y + oshift;   // on the new side
 	var nx = ax ? 0 : w.dir, ny = ax ? w.dir : 0, base = Math.atan2(ny, nx);
-	// a splat left on the old side of the wall
-	var lobes = [];
-	for (var i = 0; i < 9; i++) lobes.push(0.55 + Math.random() * 0.6);
-	fx.push({ kind: "stain", x: ax ? info.x : info.x - w.dir * 2, y: ax ? info.y - w.dir * 2 : info.y, ax: ax, dir: -w.dir, r: size * 0.5, lobes: lobes, t: 0, life: 1.6 });
 	// droplets bursting out on the new side
 	for (i = 0; i < 22; i++) {
 		var ang = base + (Math.random() - 0.5) * 2.6, sp = 260 + Math.random() * 700;
@@ -505,12 +525,14 @@ function stepFx(dt) {
 
 var LIGHT = (function () { var l = [-0.35, -0.75, 0.55], m = Math.hypot(l[0], l[1], l[2]); return [l[0] / m, l[1] / m, l[2] / m]; })();
 var order = [];
+// shading
+var BULGE = 0.25;   // how much each face is rounded off
 function draw() {
 	ctx.setTransform(dpr, 0, 0, dpr, -scrollX * dpr, -scrollY * dpr);
 	ctx.clearRect(scrollX, scrollY, vw, vh);
 	project();
 	var x = J.x, q = J.quads, b = box(pane), r = rects.get(pane), i, t;
-	var brand = col.brandA, tint = mix(brand, col.warm, Math.min(1, strain * 0.6 + pressure * 0.6));
+	var brand = col.brandA, tint = mixLuv(brand, col.hot, glow);
 
 	// shadow on the pane floor
 	J.centroid(cen);
@@ -533,7 +555,6 @@ function draw() {
 		ctx.stroke();
 	}
 
-	fx.forEach(function (f) { if (f.kind === "stain") drawStain(f); });
 
 	// faces: front-facing quads, far to near
 	order.length = 0;
@@ -550,21 +571,30 @@ function draw() {
 		var ux = x[c2] - x[a], uy = x[c2 + 1] - x[a + 1], uz = x[c2 + 2] - x[a + 2];
 		var vx = x[c3] - x[c1], vy = x[c3 + 1] - x[c1 + 1], vz = x[c3 + 2] - x[c1 + 2];
 		var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, nl = Math.hypot(nx, ny, nz) || 1;
-		var lum = Math.max(0, (nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]) / nl);
+		// bulge: lean the normal toward the direction from the cube centre to this quad, so a face
+		// reads as slightly rounded and a highlight slides across it as it turns toward the light
+		var mx = (x[a] + x[c1] + x[c2] + x[c3]) / 4 - cen[0], my = (x[a + 1] + x[c1 + 1] + x[c2 + 1] + x[c3 + 1]) / 4 - cen[1], mz = (x[a + 2] + x[c1 + 2] + x[c2 + 2] + x[c3 + 2]) / 4 - cen[2], ml = Math.hypot(mx, my, mz) || 1;
+		if (mx * nx + my * ny + mz * nz < 0) ml = -ml;   // keep the lean on the same side as the face normal
+		nx = nx / nl + BULGE * mx / ml; ny = ny / nl + BULGE * my / ml; nz = nz / nl + BULGE * mz / ml; nl = Math.hypot(nx, ny, nz);
+		var ndl = (nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]) / nl, lum = Math.max(0, ndl);
+		// sheen: half-vector between the light and the viewer, who sits on whichever side of z this visible face points to
+		var hx = LIGHT[0], hy = LIGHT[1], hz = LIGHT[2] + (nz < 0 ? -1 : 1), hl = Math.hypot(hx, hy, hz);
+		var gleam = Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hz) / (nl * hl)), 40) * 0.25;   // specular sheen
 		ctx.beginPath();
 		ctx.moveTo(sx[q[t]], sy[q[t]]);
 		for (var e = 1; e < 4; e++) ctx.lineTo(sx[q[t + e]], sy[q[t + e]]);
 		ctx.closePath();
 		ctx.fillStyle = col.paper;
 		ctx.fill();
-		ctx.fillStyle = rgba(tint, (0.1 + 0.55 * lum).toFixed(3));
+		ctx.fillStyle = rgba(tint, Math.min(1, 0.1 + 0.55 * lum + glow * (0.2 + 0.2 * lum)).toFixed(3));   // pressed: more opaque, so the glow reads on dark paper
 		ctx.fill();
-		ctx.strokeStyle = rgba(tint, 0.08);
+		if (gleam > 0.01) { ctx.fillStyle = "rgba(255, 255, 255, " + gleam.toFixed(3) + ")"; ctx.fill(); }
+		ctx.strokeStyle = rgba(brand, 0.08);
 		ctx.stroke();
 		shown[(t / 4 / ((N - 1) * (N - 1))) | 0] = true;
 	});
 	// cube edges: the outline of each visible face
-	ctx.strokeStyle = rgba(tint, 0.2);
+	ctx.strokeStyle = rgba(brand, 0.2);
 	ctx.lineWidth = 1;
 	J.faces.forEach(function (f, fi) {
 		if (!shown[fi]) return;
@@ -577,35 +607,6 @@ function draw() {
 	fx.forEach(function (f) { if (f.kind === "drop") drawDrop(f); else if (f.kind === "burst") drawBurst(f); });
 }
 
-function blob(cx, cy, rx, ry, lobes, rot) {
-	var n = lobes.length, pts = [];
-	for (var i = 0; i < n; i++) {
-		var a = rot + i / n * 2 * Math.PI;
-		pts.push([cx + Math.cos(a) * rx * lobes[i], cy + Math.sin(a) * ry * lobes[i]]);
-	}
-	ctx.beginPath();
-	for (i = 0; i < n; i++) {   // smooth closed curve through the midpoints
-		var p0 = pts[i], p1 = pts[(i + 1) % n], mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2;
-		i ? ctx.quadraticCurveTo(p0[0], p0[1], mx, my) : ctx.moveTo(mx, my);
-	}
-	var p0 = pts[0], p1 = pts[1 % n];
-	ctx.quadraticCurveTo(p0[0], p0[1], (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2);
-	ctx.closePath();
-}
-function drawStain(f) {
-	var k = f.t / f.life, grow = Math.min(1, f.t / 0.08), a = 0.5 * (1 - k * k);
-	// flattened against the wall, on the side the cube left from (only half of it shows)
-	var rx = f.ax ? f.r : f.r * 0.35, ry = f.ax ? f.r * 0.35 : f.r, sag = f.ax ? 0 : 14 * k;   // drips a little
-	ctx.save();
-	ctx.beginPath();
-	if (f.ax) ctx.rect(f.x - 2 * f.r, f.dir > 0 ? f.y : f.y - f.r, 4 * f.r, f.r);
-	else ctx.rect(f.dir > 0 ? f.x : f.x - f.r, f.y - 2 * f.r, f.r, 4 * f.r + sag);
-	ctx.clip();
-	ctx.fillStyle = rgba(col.brandA, a.toFixed(3));
-	blob(f.x, f.y + sag / 2, rx * grow, (ry + sag / 2) * grow, f.lobes, 0.3);
-	ctx.fill();
-	ctx.restore();
-}
 function drawDrop(f) {
 	var k = f.t / f.life, sp = Math.hypot(f.vx, f.vy), r = f.r * (1 - k * k);
 	ctx.save();
@@ -662,11 +663,11 @@ function frame(now) {
 		// a wall gives way only to a careful squeeze: pressed in firmly but not shoved, held still,
 		// with a pane behind it. Banging into it resets the count.
 		wallInfo = pressedWall();
-		var target = wallInfo ? Math.min(1, J.squish() / 0.25) : 0;
+		var target = wallInfo ? Math.min(1, J.squish() / 0.15) : 0;
 		strain += (target - strain) * Math.min(1, dt * 12);
 		if (speed > 450) { pressure = 0; cool = 0.8; }   // flung around: a bang, not a squeeze
-		var ok = wallInfo && wallInfo.next && !cool && wallInfo.push > 0.3 && wallInfo.push * J.size < Math.max(J.size, 60) && speed < 140 && pspeed < 250;
-		pressure = Math.max(0, Math.min(1, pressure + (ok ? dt / 0.7 : -dt * 1.5)));
+		var ok = wallInfo && wallInfo.next && !cool && wallInfo.push > 0.2 && wallInfo.push * J.size < Math.max(J.size, 60) && speed < 180 && pspeed < 320;
+		pressure = Math.max(0, Math.min(1, pressure + (ok ? dt / 0.5 : -dt * 1.5)));
 		if (pressure >= 1) pop(wallInfo);
 	} else {
 		strain *= Math.exp(-dt * 8); pressure = 0;
@@ -675,6 +676,7 @@ function frame(now) {
 			if (idle > 4) { mode = "rise"; blend = 0; J.centroid(lift); }
 		}
 	}
+	glow += (Math.min(1, strain + pressure) - glow) * Math.min(1, dt * 12);
 	stepFx(dt);
 	draw();
 }
