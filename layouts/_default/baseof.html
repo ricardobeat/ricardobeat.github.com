@@ -6,13 +6,13 @@
 	<meta name="author" content="Ricardo Tomasi" />
 	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 	<meta name="description" content="{{ site.Params.description }}" />
-	<meta name="theme-color" content="#dde1e6" />
+	<meta name="theme-color" content="#0b1624" />
 	<link href="{{ "atom.xml" | absURL }}" rel="alternate" title="Ricardo Tomasi" type="application/atom+xml" />
 	<link rel="profile" href="http://microformats.org/profile/hcard" />
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,700;1,400&display=swap" />
-	<script>try{var m=localStorage.getItem("theme");if(m)document.documentElement.dataset.theme=m}catch(e){}</script>
+	<script>var m;try{m=localStorage.getItem("theme")}catch(e){}document.documentElement.dataset.theme=m||"dark"</script>
 	<link rel="stylesheet" href="/styles/syntax.css" />
 	<link rel="stylesheet" href="/styles/base.css" />
 </head>
@@ -38,18 +38,25 @@
 	</footer>
 
 </div>
-<button class="theme-toggle" type="button" aria-label="Toggle light/dark mode"></button>
+<div class="theme-toggle" role="group" aria-label="Colour theme">
+	<button type="button" data-mode="dark">dark</button><button type="button" data-mode="light">light</button>
+</div>
 <script>
 (function () {
-	var d = document.documentElement, btn = document.querySelector(".theme-toggle");
-	function mode() { return d.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); }
-	function label() { btn.textContent = mode() === "dark" ? "light" : "dark"; }
-	btn.addEventListener("click", function () {
-		d.dataset.theme = mode() === "dark" ? "light" : "dark";
-		try { localStorage.setItem("theme", d.dataset.theme); } catch (e) {}
-		label();
+	var d = document.documentElement, btns = document.querySelectorAll(".theme-toggle button");
+	function sync() {
+		btns.forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.mode === d.dataset.theme); });
+	}
+	btns.forEach(function (b) {
+		b.addEventListener("click", function () {
+			d.dataset.theme = b.dataset.mode;
+			try { localStorage.setItem("theme", b.dataset.mode); } catch (e) {}
+			document.querySelector('meta[name="theme-color"]').content = b.dataset.mode === "dark" ? "#0b1624" : "#dde1e6";
+			sync();
+		});
 	});
-	label();
+	if (d.dataset.theme === "light") document.querySelector('meta[name="theme-color"]').content = "#dde1e6";
+	sync();
 })();
 </script>
 </body>

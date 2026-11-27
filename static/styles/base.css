@@ -2,8 +2,8 @@
 :root {
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   color-scheme: light;
-  --paper: #dde1e6; --ink: #163c68; --ink-2: #4a78a8; --ink-3: #2d5a8c; --heading: #0c2856;
-  --brand: #1268d6; --brand-rgb: 18, 104, 214; --link: #114fa6; --link-hover: #092c66;
+  --paper: #dde1e6; --ink: #0f3360; --ink-2: #3a6898; --ink-3: #224e80; --heading: #08214a;
+  --brand: #0e5ec8; --brand-rgb: 14, 94, 200; --link: #0c4596; --link-hover: #06265c;
   --line-2: #b8c3cf; --code-bg: #ced5dd; --warm: #a8572a;
 }
 /* dark: follows the system unless the toggle picked a mode (data-theme on <html>) */
@@ -40,12 +40,12 @@
   --pad: 40px;         /* 2 cells */
   --fs-micro: 10px;    --ls-micro: 0.24em;
   --fs-small: 12px;    --ls-small: 0;
-  --fs-body: 13px;
+  --fs-body: 12px;
   --fs-head: 16px;
   --fs-title: 24px;
   --dither-band: conic-gradient(var(--brand) 0 25%, transparent 0 50%, var(--brand) 0 75%, transparent 0) 0 0 / 4px 4px;
-  --dither-soft: conic-gradient(rgba(var(--brand-rgb), 0.12) 0 25%, transparent 0 50%, rgba(var(--brand-rgb), 0.12) 0 75%, transparent 0) 0 0 / 4px 4px;
-  --dot: rgba(var(--brand-rgb), 0.1);   /* quadrant divider colour */
+  --dither-soft: conic-gradient(color-mix(in oklab, var(--brand) 12%, transparent) 0 25%, transparent 0 50%, color-mix(in oklab, var(--brand) 12%, transparent) 0 75%, transparent 0) 0 0 / 4px 4px;
+  --dot: color-mix(in oklab, var(--brand) 10%, transparent);   /* quadrant divider colour */
   --rule: linear-gradient(to right, var(--line-2) 50%, transparent 0) 0 100% / 4px 1px repeat-x;
 }
 
@@ -133,7 +133,7 @@ a:focus-visible { outline: 1px dotted var(--ink); outline-offset: 3px; }
 }
 /* project titles are longer than the 16ch column: widen it so each one stays on a single row */
 .projects li {
-  grid-template-columns: calc(28 * var(--ch)) minmax(0, 1fr);   /* name + tag badges */
+  grid-template-columns: calc(20 * var(--ch)) minmax(0, 1fr);   /* longest name (boomkat-runtime, 15ch) + a gap */
 }
 /* hover highlight: snapped to whole grid cells, one cell wider than the row on each side */
 .blog .posts li::before, .projects li::before, .q-links .links li::before {
@@ -307,7 +307,11 @@ html { overflow-y: auto; }
    below it (the padding keeps the usual one-cell gap when the pane is full) */
 .q-card .card { display: contents; }
 .q-card .card > .scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; padding-bottom: calc(2 * var(--cell)); }
-.quad .q > .label, .quad .q-card h1.label { margin-bottom: auto; padding-bottom: var(--cell); }   /* .quad: beats the shared title margin below */
+/* card: the intro sits right under the name and takes the free space below it (like the other
+   panes' headings), so the studio link alone stays at the bottom */
+.quad .q-card h1.label { margin-bottom: 0; padding-bottom: var(--cell); }
+.card .role { margin-bottom: auto; padding-bottom: var(--cell); }
+.quad .q > .label { margin-bottom: auto; padding-bottom: var(--cell); }   /* .quad: beats the shared title margin below */
 /* dividers are inset shadows, so they never shift the text by a pixel */
 .q-card     { box-shadow: inset -1px -1px 0 var(--dot); }
 /* bottom row: Blog over Devlog on the left; Linkroll over Elsewhere across the right two
@@ -336,7 +340,6 @@ html { overflow-y: auto; }
 
 .q-card h1.label { color: var(--heading); }  /* the name: same title style, just brighter */
 .card .role { color: var(--ink-2); }
-.card .loc { margin-top: var(--cell); }
 
 .projects .pdesc { color: var(--ink-2); font-size: var(--fs-small); letter-spacing: var(--ls-small); min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
@@ -412,7 +415,7 @@ body::before {
   margin: 2px 0; padding: 0 0.75ch;
   font-size: var(--fs-small); letter-spacing: var(--ls-small); line-height: 16px;
   font-weight: 700; text-transform: uppercase;   /* same as the section titles */
-  color: var(--ink-2); background: rgba(var(--brand-rgb), 0.12);
+  color: var(--ink-2); background: color-mix(in oklab, var(--brand) 12%, transparent);
 }
 .devlog .posts + .proj { margin-top: calc(var(--cell) + 2px); }
 
@@ -439,15 +442,29 @@ body::before {
 #footer .links .plat { color: inherit; min-width: 0; }
 
 /* light/dark toggle */
+/* light/dark toggle: both options side by side, the active one filled */
 .theme-toggle {
-  all: unset;
   position: fixed; right: var(--cell); bottom: var(--cell); z-index: 100;
-  padding: 2px 10px; cursor: pointer;
-  background: var(--paper); border: 1px solid var(--line-2); border-radius: 0;
-  font-size: var(--fs-micro); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3);
+  display: flex; overflow: hidden;   /* options run edge to edge; the corners clip them */
+  background: var(--paper); border: 1px solid var(--line-2); border-radius: 3px;
 }
-.theme-toggle:hover { color: var(--ink); }
-.theme-toggle:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.theme-toggle button {
+  all: unset;
+  padding: 0 5px; cursor: pointer; line-height: 14px;
+  font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3);
+}
+.theme-toggle button:hover { color: var(--ink); }
+/* active: a soft tint, not a full inversion. Inverted, the two modes look identical: the palette
+   flips and the filled option moves, so each half shows the same colours as before. */
+.theme-toggle button[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--ink-3) 25%, transparent); color: var(--heading); cursor: default;
+}
+/* light mode: each option looks like its mode. "dark" is filled dark, the active "light" stays light */
+:root[data-theme="light"] .theme-toggle { border-color: var(--ink-2); opacity: 0.9; }
+:root[data-theme="light"] .theme-toggle button,
+:root[data-theme="light"] .theme-toggle button:hover { background: var(--ink-2); color: color-mix(in oklab, var(--paper) 80%, transparent); }
+:root[data-theme="light"] .theme-toggle button[aria-pressed="true"] { background: var(--paper); color: var(--ink-2); }
+.theme-toggle button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }   /* inside, or the clip hides it */
 
 /* blinking block caret on its own grid row, right after the hovered pane's content, like a
    terminal prompt waiting for input. The row is one cell tall; the block is drawn centred in it:
@@ -476,9 +493,9 @@ body::before {
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
 
-/* studio link at the bottom of the card: one row below the location, subdued */
+/* studio link at the bottom of the card, subdued */
 .card .studio {
-  display: block; width: fit-content; margin-top: var(--cell);
+  display: block; width: fit-content;
   color: var(--ink-2); font-size: var(--fs-small); letter-spacing: var(--ls-small);
 }
 .card .studio:hover { color: var(--link-hover); text-decoration: none; }
@@ -488,8 +505,10 @@ body::before {
 
 /* experiments: blog-style rows (year, then name), with a short grey description after the name */
 /* three columns (year, name, description) so the descriptions line up with each other */
-.q-experiments .posts li { grid-template-columns: calc(7 * var(--ch)) calc(12 * var(--ch)) minmax(0, 1fr); }   /* year is 4 characters */
+.q-experiments .posts li { grid-template-columns: calc(12 * var(--ch)) calc(7 * var(--ch)) minmax(0, 1fr); }   /* name, then year (4 characters) */
 .q-experiments .posts .title { display: contents; }
+.q-experiments .posts time { order: 1; }   /* year after the name */
+.q-experiments .pdesc { order: 2; }
 .q-experiments .pdesc {
   color: var(--ink-2); font-size: var(--fs-small); letter-spacing: var(--ls-small);
   min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
@@ -529,7 +548,7 @@ body::before {
   font-size: var(--fs-small); letter-spacing: var(--ls-small); font-weight: 700; text-transform: uppercase;
   color: var(--heading);
 }
-.back:hover { border-color: var(--ink-2); background: rgba(var(--brand-rgb), 0.12); text-decoration: none; }
+.back:hover { border-color: var(--ink-2); background: color-mix(in oklab, var(--brand) 12%, transparent); text-decoration: none; }
 
 .q-meta .label, .q-more .label { display: block; font-size: var(--fs-small); letter-spacing: var(--ls-small); font-weight: 700; }
 .q-meta h2.label { margin: calc(2 * var(--cell)) 0 var(--cell); }
@@ -579,3 +598,18 @@ body::before {
 /* archived posts are faded in lists; full strength again on hover */
 .posts li.archived > * { opacity: 0.55; transition: opacity 0.2s ease; }
 .posts li.archived:hover > * { opacity: 1; }
+
+/* the name: dark text on a blue block (inline padding doesn't change the row height) */
+.q-card h1 .inv { background: color-mix(in oklab, var(--brand) 80%, transparent); color: var(--paper); padding: 2px 0.75ch; margin-left: -0.75ch; }
+
+@media (max-width: 620px) {
+  /* experiments keep their one-row layout: same spacing as projects */
+  .q-experiments .posts li, .q-experiments .posts li:last-child { margin-bottom: 0; }
+}
+
+/* wide-gamut screens: a more vivid brand blue, same hue and lightness (sRGB screens keep the hex) */
+@media (color-gamut: p3) {
+  :root { --brand: oklch(50% 0.23 259); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --brand: oklch(70% 0.17 250); } }
+  :root[data-theme="dark"] { --brand: oklch(70% 0.17 250); }
+}
